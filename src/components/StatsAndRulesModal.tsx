@@ -16,19 +16,19 @@ export function StatsModal({ isOpen, onClose, stats }: StatsModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-[#27272F] bg-[#16161B]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <h2 className="text-base font-bold text-slate-100">Statistics</h2>
+        <div className="flex items-center justify-between border-b border-[#27272F] px-5 py-4">
+          <h2 className="text-base font-bold text-[#F4F4F6]">Statistics</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-[#9CA3AF] transition hover:bg-[#27272F] hover:text-[#F4F4F6]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -43,7 +43,7 @@ export function StatsModal({ isOpen, onClose, stats }: StatsModalProps) {
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
               Guess Distribution
             </h3>
             <div className="space-y-1.5">
@@ -52,14 +52,14 @@ export function StatsModal({ isOpen, onClose, stats }: StatsModalProps) {
                 const widthPct = Math.max(8, Math.round((count / maxDist) * 100));
                 return (
                   <div key={n} className="flex items-center gap-2 text-xs">
-                    <span className="w-3 font-mono text-slate-400">{n}</span>
+                    <span className="w-3 font-mono text-[#9CA3AF]">{n}</span>
                     <div className="flex-1">
                       <div
                         style={{ width: `${count === 0 ? 6 : widthPct}%` }}
                         className={`flex h-5 items-center justify-end rounded px-2 font-mono text-[11px] font-semibold ${
                           count > 0
-                            ? 'bg-emerald-500/80 text-slate-950'
-                            : 'bg-slate-800 text-slate-500'
+                            ? 'bg-[#E11D48] text-white'
+                            : 'bg-[#0F0F12] text-[#3A3A46]'
                         }`}
                       >
                         {count}
@@ -78,9 +78,9 @@ export function StatsModal({ isOpen, onClose, stats }: StatsModalProps) {
 
 function StatBox({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0B0F17] py-3">
-      <div className="font-mono text-xl font-bold text-slate-100">{value}</div>
-      <div className="mt-0.5 text-[11px] text-slate-400">{label}</div>
+    <div className="rounded-xl border border-[#27272F] bg-[#0F0F12] py-3">
+      <div className="font-mono text-xl font-bold text-[#F4F4F6]">{value}</div>
+      <div className="mt-0.5 text-[11px] text-[#9CA3AF]">{label}</div>
     </div>
   );
 }
@@ -95,78 +95,61 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-[#111827] shadow-2xl"
+        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#27272F] bg-[#16161B]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <h2 className="text-base font-bold text-slate-100">
+        <div className="flex items-center justify-between border-b border-[#27272F] px-5 py-4">
+          <h2 className="text-base font-bold text-[#F4F4F6]">
             How to Play Syntaxle
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-[#9CA3AF] transition hover:bg-[#27272F] hover:text-[#F4F4F6]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-5 text-xs leading-relaxed text-slate-300">
+        <div className="space-y-4 p-5 text-xs leading-relaxed text-[#9CA3AF]">
           <p>
-            Type your code directly into the input bar to match the target goal
-            and expected output in{' '}
-            <strong className="text-slate-100">6 attempts</strong>. Whitespace
-            and line breaks are ignored—only the ordered sequence of tokens
-            matters.
+            Write the code in the{' '}
+            <strong className="text-[#F4F4F6]">numbered multi-line editor</strong>{' '}
+            to satisfy the goal and expected output within{' '}
+            <strong className="text-[#F4F4F6]">6 attempts</strong>. Extra
+            spaces and blank lines are ignored.
           </p>
 
-          <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0B0F17] p-3.5">
-            <h3 className="font-semibold text-slate-100">
-              Token & Hint Bank Feedback
+          <div className="space-y-2 rounded-xl border border-[#27272F] bg-[#0F0F12] p-3.5">
+            <h3 className="font-semibold text-[#F4F4F6]">
+              Line Gutter & Hint Bank Colors
             </h3>
             <ul className="space-y-1.5 pl-1">
               <li>
                 <span className="font-mono text-emerald-300">🟩 Green</span> —
-                Exact token in the exact slot.
+                Line (or token) matches the right logic in the right position.
               </li>
               <li>
                 <span className="font-mono text-amber-300">🟨 Yellow</span> —
-                Token appears elsewhere in the hidden code (duplicate-safe).
+                Contains valid target tokens, but wrong order, missing piece, or
+                syntax error.
               </li>
               <li>
-                <span className="font-mono text-slate-400">⬜ Gray</span> —
-                Guessed and confirmed not in the hidden code.
-              </li>
-            </ul>
-          </div>
-
-          <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0B0F17] p-3.5">
-            <h3 className="font-semibold text-slate-100">Difficulty Tiers</h3>
-            <ul className="space-y-1 text-slate-400">
-              <li>
-                <strong className="text-emerald-300">Easy:</strong> 6–7 token
-                basics with a compact word bank.
-              </li>
-              <li>
-                <strong className="text-amber-300">Medium:</strong> 10–11 token
-                control flow & logic with tricky distractors.
-              </li>
-              <li>
-                <strong className="text-rose-300">Hard:</strong> 12–14 token
-                language semantics & edge cases.
+                <span className="font-mono text-[#9CA3AF]">⬜ Gray</span> — Not
+                part of the target solution.
               </li>
             </ul>
           </div>
 
           <div className="space-y-2">
-            <h3 className="font-semibold text-slate-200">Keyboard Shortcuts</h3>
+            <h3 className="font-semibold text-[#F4F4F6]">Keyboard Shortcuts</h3>
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <Shortcut keys="Enter" desc="Submit full row" />
-              <Shortcut keys="Backspace" desc="Remove last token" />
+              <Shortcut keys="Ctrl + Enter" desc="Submit attempt" />
+              <Shortcut keys="Tab" desc="Indent 2 spaces" />
               <Shortcut keys="← / →" desc="Prev / Next puzzle" />
               <Shortcut keys="Esc" desc="Close modals" />
             </div>
@@ -179,9 +162,9 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
 
 function Shortcut({ keys, desc }: { keys: string; desc: string }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#0B0F17] px-2.5 py-1.5">
-      <span className="text-slate-400">{desc}</span>
-      <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+    <div className="flex items-center justify-between rounded-lg border border-[#27272F] bg-[#0F0F12] px-2.5 py-1.5">
+      <span className="text-[#9CA3AF]">{desc}</span>
+      <kbd className="rounded border border-[#3A3A46] bg-[#16161B] px-1.5 py-0.5 font-mono text-[10px] text-[#F4F4F6]">
         {keys}
       </kbd>
     </div>

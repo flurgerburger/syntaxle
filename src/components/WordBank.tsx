@@ -30,9 +30,9 @@ function chipClasses(status: BankTokenStatus): string {
     case 'present':
       return 'border-amber-500/60 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30';
     case 'absent':
-      return 'border-slate-800/80 bg-slate-900/60 text-slate-600 line-through decoration-slate-700 hover:border-slate-700 hover:text-slate-400';
+      return 'border-[#27272F] bg-[#0F0F12]/60 text-[#3A3A46] line-through decoration-[#3A3A46] hover:border-[#3A3A46] hover:text-[#9CA3AF]';
     default:
-      return 'border-slate-700/90 bg-[#0B0F17] text-slate-300 hover:border-cyan-500/60 hover:bg-slate-800';
+      return 'border-[#27272F] bg-[#0F0F12] text-[#F4F4F6] hover:border-[#E11D48]/60 hover:bg-[#16161B]';
   }
 }
 
@@ -65,26 +65,26 @@ export function WordBank({
   })).filter((g) => g.tokens.length > 0);
 
   return (
-    <section className="space-y-3 rounded-xl border border-slate-800 bg-[#111827] p-4 shadow-lg shadow-black/20">
+    <section className="space-y-3 rounded-xl border border-[#27272F] bg-[#16161B] p-4">
       {/* Header + Filter Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#27272F] pb-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-slate-300">
+          <span className="text-xs font-semibold text-[#F4F4F6]">
             Language Hint Bank
           </span>
-          <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-400">
+          <span className="rounded border border-[#27272F] bg-[#0F0F12] px-1.5 py-0.5 font-mono text-[11px] text-[#9CA3AF]">
             {hintBank.length} tokens
           </span>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0B0F17] p-0.5 text-[11px]">
+        <div className="flex items-center gap-1 rounded-lg border border-[#27272F] bg-[#0F0F12] p-0.5 text-[11px]">
           <button
             type="button"
             onClick={() => setFilter('all')}
             className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition ${
               filter === 'all'
-                ? 'bg-slate-800 text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#E11D48] text-white'
+                : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
             }`}
           >
             <Eye className="h-3 w-3" />
@@ -95,8 +95,8 @@ export function WordBank({
             onClick={() => setFilter('found')}
             className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition ${
               filter === 'found'
-                ? 'bg-slate-800 text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#E11D48] text-white'
+                : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
             }`}
           >
             <Filter className="h-3 w-3" />
@@ -107,8 +107,8 @@ export function WordBank({
             onClick={() => setFilter('hidden')}
             className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition ${
               filter === 'hidden'
-                ? 'bg-slate-800 text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-[#E11D48] text-white'
+                : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
             }`}
           >
             <EyeOff className="h-3 w-3" />
@@ -118,18 +118,18 @@ export function WordBank({
       </div>
 
       {filter === 'hidden' ? (
-        <p className="py-2 text-center text-xs text-slate-500">
-          Hint bank hidden — type your code directly above!
+        <p className="py-2 text-center text-xs text-[#9CA3AF]">
+          Hint bank hidden — code purely from memory!
         </p>
       ) : filter === 'found' && grouped.length === 0 ? (
-        <p className="py-2 text-center text-xs text-slate-500">
-          No 🟩 or 🟨 tokens discovered yet. Submit a guess to reveal clues!
+        <p className="py-2 text-center text-xs text-[#9CA3AF]">
+          No 🟩 or 🟨 tokens discovered yet. Submit an attempt to reveal clues!
         </p>
       ) : (
         <div className="space-y-3">
           {grouped.map((group) => (
             <div key={group.category} className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
                 {group.label}
               </div>
               <div className="flex flex-wrap gap-1.5">

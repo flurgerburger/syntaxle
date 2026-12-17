@@ -31,39 +31,39 @@ export function TopBar({
   canReset,
 }: TopBarProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0B0F17]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-[#27272F] bg-[#0B0B0D]/95 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
         {/* Brand */}
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E11D48]/40 bg-[#E11D48]/15 text-[#FB7185]">
             <Terminal className="h-4 w-4" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-base font-bold tracking-tight text-slate-100">
+            <span className="text-base font-bold tracking-tight text-[#F4F4F6]">
               Syntaxle
             </span>
-            <span className="hidden text-xs font-medium text-slate-500 sm:inline">
-              Daily Code Puzzle
+            <span className="hidden text-xs font-medium text-[#9CA3AF] sm:inline">
+              Code Puzzle
             </span>
           </div>
         </div>
 
         {/* Center Puzzle Switcher */}
-        <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/70 p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-[#27272F] bg-[#16161B] p-0.5">
           <button
             type="button"
             onClick={onPrev}
             title="Previous puzzle (←)"
-            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-md p-1.5 text-[#9CA3AF] transition hover:bg-[#27272F] hover:text-[#F4F4F6]"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={onOpenArchive}
-            className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:bg-slate-800"
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-[#F4F4F6] transition hover:bg-[#27272F]"
           >
-            <span className="font-mono text-emerald-400">#{puzzle.number}</span>
+            <span className="font-mono text-[#FB7185]">#{puzzle.number}</span>
             <span className="hidden max-w-[140px] truncate sm:inline">
               {puzzle.title}
             </span>
@@ -72,7 +72,7 @@ export function TopBar({
             type="button"
             onClick={onNext}
             title="Next puzzle (→)"
-            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-md p-1.5 text-[#9CA3AF] transition hover:bg-[#27272F] hover:text-[#F4F4F6]"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -85,15 +85,15 @@ export function TopBar({
             onClick={onReset}
             disabled={!canReset}
             title="Reset current puzzle"
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+            className="rounded-lg p-2 text-[#9CA3AF] transition hover:bg-[#16161B] hover:text-[#F4F4F6] disabled:cursor-not-allowed disabled:opacity-35"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={onOpenArchive}
-            title="Puzzle Archive & Filter"
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            title="Puzzle Archive"
+            className="rounded-lg p-2 text-[#9CA3AF] transition hover:bg-[#16161B] hover:text-[#F4F4F6]"
           >
             <Archive className="h-4 w-4" />
           </button>
@@ -101,15 +101,15 @@ export function TopBar({
             type="button"
             onClick={onOpenStats}
             title="Statistics"
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-2 text-[#9CA3AF] transition hover:bg-[#16161B] hover:text-[#F4F4F6]"
           >
             <BarChart3 className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={onOpenHelp}
-            title="How to Play & Shortcuts (?)"
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            title="How to Play (?)"
+            className="rounded-lg p-2 text-[#9CA3AF] transition hover:bg-[#16161B] hover:text-[#F4F4F6]"
           >
             <HelpCircle className="h-4 w-4" />
           </button>

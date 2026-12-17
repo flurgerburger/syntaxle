@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArchiveModal } from './components/ArchiveModal';
+import { CodeEditorBoard } from './components/CodeEditorBoard';
 import { CompletionCard } from './components/CompletionCard';
-import { GuessBoard } from './components/GuessBoard';
 import { HelpModal, StatsModal } from './components/StatsAndRulesModal';
 import { TargetBanner } from './components/TargetBanner';
 import { TopBar } from './components/TopBar';
 import { WordBank } from './components/WordBank';
 import { buildHintBank } from './data/languageHints';
 import { computeWordBankStatuses } from './engine/deduction';
-import { appendTokenToCode, tokenizeCodeInput } from './engine/tokenizer';
+import { appendTokenToCode } from './engine/tokenizer';
 import { useSyntaxleState } from './hooks/useSyntaxleState';
 import {
   LANGUAGE_META,
@@ -19,36 +19,32 @@ import {
 export function App() {
   const {
     puzzles,
+    selectedLanguage,
+    setSelectedLanguage,
     currentPuzzle,
     currentProgress,
-    progressById,
+    progressByKey,
     stats,
-    submitGuess,
+    submitAttempt,
     resetPuzzle,
     selectPuzzle,
     goToPrev,
     goToNext,
   } = useSyntaxleState();
 
-  const slotCount = currentPuzzle.solutionTokens.length;
-  const [typedCode, setTypedCode] = useState('');
+  const [code, setCode] = useState(currentProgress.lastCode || '');
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  // Reset typed code when switching puzzles
+  // Sync editor code when switching puzzle or language
   useEffect(() => {
-    setTypedCode('');
-  }, [currentPuzzle.id]);
-
-  const typedTokens = useMemo(
-    () => tokenizeCodeInput(typedCode),
-    [typedCode]
-  );
+    setCode(currentProgress.lastCode || '');
+  }, [currentPuzzle.id, selectedLanguage, currentProgress.lastCode]);
 
   const hintBank = useMemo(
-    () => buildHintBank(currentPuzzle),
-    [currentPuzzle]
+    () => buildHintBank(currentPuzzle, selectedLanguage),
+    [currentPuzzle, selectedLanguage]
   );
 
   const tokenStatuses = useMemo(
@@ -59,37 +55,17 @@ export function App() {
   const handleInsertToken = useCallback(
     (token: string) => {
       if (currentProgress.status !== 'playing') return;
-      setTypedCode((prev) => appendTokenToCode(prev, token));
+      setCode((prev) => appendTokenToCode(prev, token));
     },
     [currentProgress.status]
   );
 
-  const handleRemoveTokenAt = useCallback(
-    (index: number) => {
-      const next = [...typedTokens];
-      next.splice(index, 1);
-      // Reconstruct clean spacing from remaining tokens
-      let rebuilt = '';
-      for (const tok of next) {
-        rebuilt = appendTokenToCode(rebuilt, tok);
-      }
-      setTypedCode(rebuilt);
-    },
-    [typedTokens]
-  );
-
   const handleSubmit = useCallback(() => {
-    if (
-      currentProgress.status !== 'playing' ||
-      typedTokens.length !== slotCount
-    ) {
-      return;
-    }
-    submitGuess(typedTokens);
-    setTypedCode('');
-  }, [currentProgress.status, slotCount, submitGuess, typedTokens]);
+    if (currentProgress.status !== 'playing' || !code.trim()) return;
+    submitAttempt(code);
+  }, [code, currentProgress.status, submitAttempt]);
 
-  // Global keyboard shortcuts (when not typing in the code input)
+  // Global keyboard shortcuts (when not typing in textarea)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -121,24 +97,12 @@ export function App() {
 
   const jumpToDifficulty = (diff: Difficulty) => {
     if (currentPuzzle.difficulty === diff) return;
-    const match =
-      puzzles.find(
-        (p) => p.difficulty === diff && p.language === currentPuzzle.language
-      ) ?? puzzles.find((p) => p.difficulty === diff);
-    if (match) selectPuzzle(match.id);
-  };
-
-  const jumpToLanguage = (lang: Language) => {
-    if (currentPuzzle.language === lang) return;
-    const match =
-      puzzles.find(
-        (p) => p.language === lang && p.difficulty === currentPuzzle.difficulty
-      ) ?? puzzles.find((p) => p.language === lang);
+    const match = puzzles.find((p) => p.difficulty === diff);
     if (match) selectPuzzle(match.id);
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-slate-100">
+    <div className="min-h-screen bg-[#0B0B0D] text-[#F4F4F6]">
       <TopBar
         puzzle={currentPuzzle}
         onPrev={goToPrev}
@@ -147,22 +111,22 @@ export function App() {
         onOpenStats={() => setStatsOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
         onReset={() => {
-          resetPuzzle(currentPuzzle.id);
-          setTypedCode('');
+          resetPuzzle(currentPuzzle.id, selectedLanguage);
+          setCode('');
         }}
         canReset={currentProgress.guesses.length > 0}
       />
 
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-        {/* Title + Difficulty & Language Switcher */}
+        {/* Title + Difficulty & Persistent Language Selector */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-bold tracking-tight text-slate-100">
+          <h1 className="text-lg font-bold tracking-tight text-[#F4F4F6]">
             #{currentPuzzle.number} · {currentPuzzle.title}
           </h1>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Difficulty Switcher */}
-            <div className="flex rounded-lg border border-slate-800 bg-[#111827] p-0.5 text-xs">
+            <div className="flex rounded-lg border border-[#27272F] bg-[#16161B] p-0.5 text-xs">
               {(['Easy', 'Medium', 'Hard'] as const).map((diff) => (
                 <button
                   key={diff}
@@ -170,8 +134,8 @@ export function App() {
                   onClick={() => jumpToDifficulty(diff)}
                   className={`rounded-md px-2.5 py-1 font-medium transition ${
                     currentPuzzle.difficulty === diff
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#E11D48] text-white'
+                      : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
                   }`}
                 >
                   {diff}
@@ -179,21 +143,21 @@ export function App() {
               ))}
             </div>
 
-            {/* Language Quick Pills */}
-            <div className="flex rounded-lg border border-slate-800 bg-[#111827] p-0.5 text-xs">
+            {/* Persistent Language Selector */}
+            <div className="flex rounded-lg border border-[#27272F] bg-[#16161B] p-0.5 text-xs">
               {(['python', 'javascript', 'csharp', 'cpp'] as const).map(
-                (lang) => (
+                (lang: Language) => (
                   <button
                     key={lang}
                     type="button"
-                    onClick={() => jumpToLanguage(lang)}
-                    className={`rounded-md px-2 py-1 font-mono font-medium transition ${
-                      currentPuzzle.language === lang
-                        ? 'bg-slate-800 text-slate-100'
-                        : 'text-slate-500 hover:text-slate-300'
+                    onClick={() => setSelectedLanguage(lang)}
+                    className={`rounded-md px-2.5 py-1 font-medium transition ${
+                      selectedLanguage === lang
+                        ? 'bg-[#E11D48] text-white'
+                        : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
                     }`}
                   >
-                    {LANGUAGE_META[lang].short}
+                    {LANGUAGE_META[lang].label}
                   </button>
                 )
               )}
@@ -202,19 +166,17 @@ export function App() {
         </div>
 
         {/* Target Output / Objective Banner */}
-        <TargetBanner puzzle={currentPuzzle} />
+        <TargetBanner puzzle={currentPuzzle} language={selectedLanguage} />
 
-        {/* Type-First Guess Board */}
-        <GuessBoard
+        {/* Numbered Multi-Line Code Editor */}
+        <CodeEditorBoard
           puzzleId={currentPuzzle.id}
-          slotCount={slotCount}
+          language={selectedLanguage}
+          code={code}
           guesses={currentProgress.guesses}
-          typedCode={typedCode}
-          typedTokens={typedTokens}
           status={currentProgress.status}
-          onChangeTypedCode={setTypedCode}
-          onRemoveTokenAt={handleRemoveTokenAt}
-          onClear={() => setTypedCode('')}
+          onChangeCode={setCode}
+          onClear={() => setCode('')}
           onSubmit={handleSubmit}
         />
 
@@ -230,6 +192,7 @@ export function App() {
         {/* Post-Round Reveal Card */}
         <CompletionCard
           puzzle={currentPuzzle}
+          language={selectedLanguage}
           progress={currentProgress}
           onNextPuzzle={goToNext}
         />
@@ -239,8 +202,9 @@ export function App() {
         isOpen={archiveOpen}
         onClose={() => setArchiveOpen(false)}
         puzzles={puzzles}
+        selectedLanguage={selectedLanguage}
         currentPuzzleId={currentPuzzle.id}
-        progressById={progressById}
+        progressByKey={progressByKey}
         onSelectPuzzle={selectPuzzle}
       />
 

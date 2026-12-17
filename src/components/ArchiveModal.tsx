@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, Circle, X, XCircle } from 'lucide-react';
 import { MAX_GUESSES } from '../engine/deduction';
+import { getProgressKey } from '../hooks/useSyntaxleState';
 import {
   LANGUAGE_META,
   type Difficulty,
@@ -13,8 +14,9 @@ interface ArchiveModalProps {
   isOpen: boolean;
   onClose: () => void;
   puzzles: Puzzle[];
+  selectedLanguage: Language;
   currentPuzzleId: string;
-  progressById: Record<string, PuzzleProgress>;
+  progressByKey: Record<string, PuzzleProgress>;
   onSelectPuzzle: (puzzleId: string) => void;
 }
 
@@ -22,51 +24,50 @@ export function ArchiveModal({
   isOpen,
   onClose,
   puzzles,
+  selectedLanguage,
   currentPuzzleId,
-  progressById,
+  progressByKey,
   onSelectPuzzle,
 }: ArchiveModalProps) {
   const [diffFilter, setDiffFilter] = useState<'all' | Difficulty>('all');
-  const [langFilter, setLangFilter] = useState<'all' | Language>('all');
 
   if (!isOpen) return null;
 
-  const filtered = puzzles.filter((p) => {
-    if (diffFilter !== 'all' && p.difficulty !== diffFilter) return false;
-    if (langFilter !== 'all' && p.language !== langFilter) return false;
-    return true;
-  });
+  const filtered = puzzles.filter(
+    (p) => diffFilter === 'all' || p.difficulty === diffFilter
+  );
+  const langMeta = LANGUAGE_META[selectedLanguage];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#27272F] bg-[#16161B]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#27272F] px-5 py-4">
           <div>
-            <h2 className="text-base font-bold text-slate-100">
-              Puzzle Archive
+            <h2 className="text-base font-bold text-[#F4F4F6]">
+              Puzzle Archive ({langMeta.label})
             </h2>
-            <p className="text-xs text-slate-400">
-              Filter by difficulty tier or language
+            <p className="text-xs text-[#9CA3AF]">
+              All {puzzles.length} puzzles are playable in {langMeta.runtime}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-[#9CA3AF] transition hover:bg-[#27272F] hover:text-[#F4F4F6]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-800/80 bg-[#0F1522] px-5 py-3">
-          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0B0F17] p-0.5 text-xs">
+        {/* Difficulty Filter */}
+        <div className="flex items-center gap-2 border-b border-[#27272F] bg-[#0F0F12] px-5 py-3">
+          <div className="flex items-center gap-1 rounded-lg border border-[#27272F] bg-[#0B0B0D] p-0.5 text-xs">
             {(['all', 'Easy', 'Medium', 'Hard'] as const).map((d) => (
               <button
                 key={d}
@@ -74,41 +75,22 @@ export function ArchiveModal({
                 onClick={() => setDiffFilter(d)}
                 className={`rounded-md px-2.5 py-1 font-medium transition ${
                   diffFilter === d
-                    ? 'bg-slate-800 text-slate-100'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#E11D48] text-white'
+                    : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
                 }`}
               >
                 {d === 'all' ? 'All Tiers' : d}
               </button>
             ))}
           </div>
-
-          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0B0F17] p-0.5 text-xs">
-            {(['all', 'python', 'javascript', 'csharp', 'cpp'] as const).map(
-              (l) => (
-                <button
-                  key={l}
-                  type="button"
-                  onClick={() => setLangFilter(l)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition ${
-                    langFilter === l
-                      ? 'bg-slate-800 text-slate-100'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {l === 'all' ? 'All Langs' : LANGUAGE_META[l].label}
-                </button>
-              )
-            )}
-          </div>
         </div>
 
         {/* List */}
         <div className="flex-1 space-y-2 overflow-y-auto p-4">
           {filtered.map((p) => {
-            const prog = progressById[p.id];
+            const prog = progressByKey[getProgressKey(p.id, selectedLanguage)];
             const isCurrent = p.id === currentPuzzleId;
-            const langMeta = LANGUAGE_META[p.language];
+            const variant = p.variants[selectedLanguage];
 
             return (
               <button
@@ -120,30 +102,27 @@ export function ArchiveModal({
                 }}
                 className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition ${
                   isCurrent
-                    ? 'border-cyan-500/50 bg-cyan-500/10'
-                    : 'border-slate-800 bg-[#0B0F17]/70 hover:border-slate-700 hover:bg-slate-800/50'
+                    ? 'border-[#E11D48]/60 bg-[#E11D48]/10'
+                    : 'border-[#27272F] bg-[#0F0F12] hover:border-[#3A3A46]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs font-semibold text-slate-400">
+                  <span className="font-mono text-xs font-semibold text-[#9CA3AF]">
                     #{p.number}
                   </span>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-100">
+                      <span className="text-sm font-semibold text-[#F4F4F6]">
                         {p.title}
                       </span>
-                      <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${langMeta.badgeClass}`}
-                      >
-                        {langMeta.short}
-                      </span>
-                      <span className="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                      <span className="rounded border border-[#27272F] bg-[#16161B] px-1.5 py-0.5 text-[10px] font-medium text-[#9CA3AF]">
                         {p.difficulty}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-500">
-                      {p.runtime} · {p.solutionTokens.length} tokens
+                    <div className="mt-0.5 text-xs text-[#9CA3AF]">
+                      {variant.solutionLines.length}{' '}
+                      {variant.solutionLines.length === 1 ? 'line' : 'lines'} ·
+                      Output: <code className="text-emerald-300">{p.expectedOutput}</code>
                     </div>
                   </div>
                 </div>
@@ -155,7 +134,7 @@ export function ArchiveModal({
                       {prog.guesses.length}/{MAX_GUESSES}
                     </span>
                   ) : prog?.status === 'lost' ? (
-                    <span className="inline-flex items-center gap-1 font-medium text-rose-400">
+                    <span className="inline-flex items-center gap-1 font-medium text-[#FB7185]">
                       <XCircle className="h-4 w-4" />
                       X/{MAX_GUESSES}
                     </span>
@@ -164,7 +143,7 @@ export function ArchiveModal({
                       {prog.guesses.length}/{MAX_GUESSES}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-slate-600">
+                    <span className="inline-flex items-center gap-1 text-[#3A3A46]">
                       <Circle className="h-3.5 w-3.5" />
                     </span>
                   )}
