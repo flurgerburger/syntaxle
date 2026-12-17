@@ -5,6 +5,7 @@ import {
   formatCountdown,
   getDailyPuzzleInfo,
   getMsUntilNextUtcMidnight,
+  shufflePuzzlesDeterministically,
 } from '../daily';
 import {
   computeWordBankStatuses,
@@ -18,18 +19,28 @@ import type { DailyProgress, Language } from '../../types/puzzle';
 
 const ALL_LANGUAGES: Language[] = ['python', 'javascript', 'csharp', 'cpp'];
 
-describe('32-Puzzle Cross-Language Bank & Hint Pools', () => {
-  it('has 32 puzzles, each supporting all 4 languages cleanly', () => {
-    expect(PUZZLES.length).toBe(32);
+describe('36-Puzzle (144-Variant) Cross-Language Bank & Hint Pools', () => {
+  it('has 36 unique concepts (144 language variants >= 100) with zero duplicates', () => {
+    expect(PUZZLES.length).toBe(36);
+    expect(PUZZLES.length * ALL_LANGUAGES.length).toBeGreaterThanOrEqual(100);
 
     const ids = new Set<string>();
     const nums = new Set<number>();
+    const goals = new Set<string>();
+    const solutionsByLang: Record<Language, Set<string>> = {
+      python: new Set(),
+      javascript: new Set(),
+      csharp: new Set(),
+      cpp: new Set(),
+    };
 
     for (const p of PUZZLES) {
       expect(ids.has(p.id)).toBe(false);
       expect(nums.has(p.number)).toBe(false);
+      expect(goals.has(p.goal)).toBe(false);
       ids.add(p.id);
       nums.add(p.number);
+      goals.add(p.goal);
       expect(p.goal.trim().length).toBeGreaterThan(0);
       expect(p.expectedOutput.trim().length).toBeGreaterThan(0);
 
@@ -40,6 +51,9 @@ describe('32-Puzzle Cross-Language Bank & Hint Pools', () => {
         expect(variant.explanation.length).toBeGreaterThanOrEqual(2);
 
         const joined = variant.solutionLines.join('\n');
+        expect(solutionsByLang[lang].has(joined)).toBe(false);
+        solutionsByLang[lang].add(joined);
+
         expect(checkCodeSyntax(joined, lang).size).toBe(0);
 
         const attempt = evaluateCodeAttempt(p, lang, joined);
@@ -59,21 +73,32 @@ describe('32-Puzzle Cross-Language Bank & Hint Pools', () => {
   });
 });
 
-describe('Daily UTC Rotation & Countdown', () => {
-  it('deterministically rotates puzzles by UTC date from 2026-12-17', () => {
+describe('Daily UTC Rotation, Seeded Shuffle & Countdown', () => {
+  it('shuffles deterministically and does not start on hello-variable', () => {
+    const s1 = shufflePuzzlesDeterministically(PUZZLES);
+    const s2 = shufflePuzzlesDeterministically(PUZZLES);
+    expect(s1.map((p) => p.id)).toEqual(s2.map((p) => p.id));
+    expect(s1[0].id).not.toBe('hello-variable');
+    expect(new Set(s1.map((p) => p.id)).size).toBe(PUZZLES.length);
+  });
+
+  it('deterministically rotates shuffled puzzles by UTC date from 2026-12-17', () => {
+    const shuffled = shufflePuzzlesDeterministically(PUZZLES);
+
     const day1 = getDailyPuzzleInfo(PUZZLES, new Date('2026-12-17T10:00:00Z'));
     expect(day1.dateKey).toBe('2026-12-17');
     expect(day1.dailyNumber).toBe(1);
-    expect(day1.puzzle.id).toBe(PUZZLES[0].id);
+    expect(day1.puzzle.id).toBe(shuffled[0].id);
 
     const day2 = getDailyPuzzleInfo(PUZZLES, new Date('2026-12-18T00:00:00Z'));
     expect(day2.dateKey).toBe('2026-12-18');
     expect(day2.dailyNumber).toBe(2);
-    expect(day2.puzzle.id).toBe(PUZZLES[1].id);
+    expect(day2.puzzle.id).toBe(shuffled[1].id);
 
-    const day33 = getDailyPuzzleInfo(PUZZLES, new Date('2027-01-18T12:00:00Z'));
-    expect(day33.dailyNumber).toBe(33);
-    expect(day33.puzzle.id).toBe(PUZZLES[0].id);
+    // Wraps after full 36-puzzle cycle
+    const day37 = getDailyPuzzleInfo(PUZZLES, new Date('2027-01-22T12:00:00Z'));
+    expect(day37.dailyNumber).toBe(37);
+    expect(day37.puzzle.id).toBe(shuffled[0].id);
   });
 
   it('computes and formats countdown until next UTC midnight', () => {
