@@ -243,13 +243,14 @@ function getDailyMeta(now = new Date(), totalPuzzles = 36) {
 
 export async function handleGetDaily(
   langParam: string | null,
-  now = new Date()
+  now = new Date(),
+  databaseUrl?: string
 ): Promise<{ status: number; body: PublicDailyPuzzle | { error: string } }> {
   const language: Language = VALID_LANGUAGES.has(langParam as Language)
     ? (langParam as Language)
     : 'python';
 
-  const sql = getSql();
+  const sql = getSql(databaseUrl);
   const countRows = await sql.query(
     'SELECT COUNT(*)::int AS total FROM syntaxle_puzzles'
   );
@@ -324,7 +325,8 @@ export interface GuessResponseBody {
 export async function handlePostGuess(
   reqBody: GuessRequestBody,
   clientIp: string,
-  now = new Date()
+  now = new Date(),
+  databaseUrl?: string
 ): Promise<{ status: number; body: GuessResponseBody | { error: string } }> {
   const { dateKey, language, code, attemptNumber, clientId } = reqBody;
 
@@ -346,7 +348,7 @@ export async function handlePostGuess(
     return { status: 400, body: { error: 'Invalid attemptNumber (must be 1..6)' } };
   }
 
-  const sql = getSql();
+  const sql = getSql(databaseUrl);
   const countRows = await sql.query(
     'SELECT COUNT(*)::int AS total FROM syntaxle_puzzles'
   );
