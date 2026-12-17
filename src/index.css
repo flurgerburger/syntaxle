@@ -4,37 +4,46 @@
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --bg: #0B0B0D;
+    --surface: #16161B;
+    --surface-inner: #0F0F12;
+    --accent: #E11D48;
+    --accent-hover: #BE123C;
+    --border: #27272F;
+    --border-strong: #3A3A46;
+    --text: #F4F4F6;
+    --text-muted: #9CA3AF;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #0b0f17;
-    color: #f1f5f9;
+    background-color: var(--bg);
+    color: var(--text);
   }
 
   code,
   pre,
+  textarea,
   .font-mono {
     font-family: var(--font-mono);
     font-variant-ligatures: contextual;
   }
 }
 
-/* Subtle custom scrollbar for code & modals */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f1623;
+  background: #0F0F12;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #273244;
+  background: #27272F;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #384760;
+  background: #3A3A46;
 }
