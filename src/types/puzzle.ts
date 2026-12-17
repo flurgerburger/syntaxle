@@ -59,23 +59,19 @@ export interface TraceStep {
   detail: string;
 }
 
-export interface PuzzleVariant {
-  contextCode?: string;
-  apiNote?: string;
-  solutionLines: string[];
-  wordBank: WordBankToken[];
-  explanation: TraceStep[];
-}
-
-export interface Puzzle {
+export interface PublicDailyPuzzle {
   id: string;
-  number: number;
+  puzzleNumber: number;
+  dateKey: string;
+  language: Language;
   title: string;
   goal: string;
   expectedOutput: string;
   constraint?: string;
-  requiredIdentifiers?: string[];
-  variants: Record<Language, PuzzleVariant>;
+  givenContext?: string;
+  apiConvention?: string;
+  expectedLineCount: number;
+  hintBank: WordBankToken[];
 }
 
 export type TileStatus = 'exact' | 'present' | 'absent';
@@ -114,6 +110,8 @@ export interface DailyProgress {
   lastCode: string;
   status: RoundStatus;
   completedAt?: string;
+  referenceSolution?: string[];
+  executionTrace?: TraceStep[];
 }
 
 export interface PlayerStats {

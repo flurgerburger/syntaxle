@@ -3,11 +3,16 @@ import { Check, Clock, Code2, Copy, ListTree, Trophy, XCircle } from 'lucide-rea
 import { formatCountdown } from '../engine/daily';
 import { generateShareText, MAX_GUESSES } from '../engine/deduction';
 import { highlightLine, TOKEN_CLASSES } from '../engine/syntaxHighlight';
-import { LANGUAGE_META, type DailyProgress, type Language, type Puzzle } from '../types/puzzle';
+import {
+  LANGUAGE_META,
+  type DailyProgress,
+  type Language,
+  type PublicDailyPuzzle,
+} from '../types/puzzle';
 
 interface CompletionCardProps {
   dailyNumber: number;
-  puzzle: Puzzle;
+  puzzle: PublicDailyPuzzle;
   language: Language;
   progress: DailyProgress;
   msUntilNextMidnight: number;
@@ -25,9 +30,10 @@ export function CompletionCard({
   if (progress.status === 'playing') return null;
 
   const won = progress.status === 'won';
-  const variant = puzzle.variants[language];
   const langMeta = LANGUAGE_META[language];
   const shareText = generateShareText(dailyNumber, language, progress, MAX_GUESSES);
+  const solutionLines = progress.referenceSolution ?? [];
+  const explanation = progress.executionTrace ?? [];
 
   const handleCopy = async () => {
     try {
@@ -79,53 +85,57 @@ export function CompletionCard({
         </div>
       </div>
 
-      {/* Reference Formatted Code */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
-          <Code2 className="h-3.5 w-3.5 text-emerald-400" />
-          Reference Solution
+      {/* Reference Formatted Code (returned by server only on game end) */}
+      {solutionLines.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
+            <Code2 className="h-3.5 w-3.5 text-emerald-400" />
+            Reference Solution
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-[#27272F] bg-[#0F0F12] p-3 font-mono text-xs leading-6">
+            {solutionLines.map((line, idx) => {
+              const tokens = highlightLine(line, language);
+              return (
+                <div key={idx} className="flex items-center">
+                  <span className="mr-3 w-4 select-none text-right text-[11px] text-[#3A3A46]">
+                    {idx + 1}
+                  </span>
+                  <pre className="whitespace-pre">
+                    {tokens.map((t, tIdx) => (
+                      <span key={tIdx} className={TOKEN_CLASSES[t.type]}>
+                        {t.text}
+                      </span>
+                    ))}
+                  </pre>
+                </div>
+              );
+            })}
+          </div>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-[#27272F] bg-[#0F0F12] p-3 font-mono text-xs leading-6">
-          {variant.solutionLines.map((line, idx) => {
-            const tokens = highlightLine(line, language);
-            return (
-              <div key={idx} className="flex items-center">
-                <span className="mr-3 w-4 select-none text-right text-[11px] text-[#3A3A46]">
-                  {idx + 1}
-                </span>
-                <pre className="whitespace-pre">
-                  {tokens.map((t, tIdx) => (
-                    <span key={tIdx} className={TOKEN_CLASSES[t.type]}>
-                      {t.text}
-                    </span>
-                  ))}
-                </pre>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      )}
 
       {/* Step-by-Step Execution Trace */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
-          <ListTree className="h-3.5 w-3.5 text-[#FB7185]" />
-          Step-by-Step Execution Trace
+      {explanation.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
+            <ListTree className="h-3.5 w-3.5 text-[#FB7185]" />
+            Step-by-Step Execution Trace
+          </div>
+          <ol className="space-y-2">
+            {explanation.map((item) => (
+              <li
+                key={item.step}
+                className="flex items-start gap-2.5 rounded-lg border border-[#27272F] bg-[#0F0F12] px-3.5 py-2.5 text-xs leading-relaxed text-[#F4F4F6]"
+              >
+                <span className="mt-0.5 shrink-0 rounded bg-[#27272F] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#FB7185]">
+                  {item.step}
+                </span>
+                <span>{item.detail}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-        <ol className="space-y-2">
-          {variant.explanation.map((item) => (
-            <li
-              key={item.step}
-              className="flex items-start gap-2.5 rounded-lg border border-[#27272F] bg-[#0F0F12] px-3.5 py-2.5 text-xs leading-relaxed text-[#F4F4F6]"
-            >
-              <span className="mt-0.5 shrink-0 rounded bg-[#27272F] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#FB7185]">
-                {item.step}
-              </span>
-              <span>{item.detail}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      )}
 
       {/* Anti-Spoiler Share Box */}
       <div className="flex flex-col gap-3 border-t border-[#27272F] pt-4 sm:flex-row sm:items-center sm:justify-between">

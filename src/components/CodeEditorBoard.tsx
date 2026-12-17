@@ -19,6 +19,7 @@ interface CodeEditorBoardProps {
   code: string;
   guesses: GuessAttempt[];
   status: RoundStatus;
+  isSubmitting?: boolean;
   onChangeCode: (val: string) => void;
   onClear: () => void;
   onSubmit: () => void;
@@ -89,6 +90,7 @@ export function CodeEditorBoard({
   code,
   guesses,
   status,
+  isSubmitting = false,
   onChangeCode,
   onClear,
   onSubmit,
@@ -205,11 +207,11 @@ export function CodeEditorBoard({
               <button
                 type="button"
                 onClick={onSubmit}
-                disabled={!code.trim()}
+                disabled={!code.trim() || isSubmitting}
                 title="Submit Attempt (Ctrl+Enter)"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#E11D48] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <span>Submit Attempt</span>
+                <span>{isSubmitting ? 'Checking…' : 'Submit Attempt'}</span>
                 <Send className="h-3.5 w-3.5" />
               </button>
             </>

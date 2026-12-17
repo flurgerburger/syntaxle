@@ -6,7 +6,6 @@ import { HelpModal, StatsModal } from './components/StatsAndRulesModal';
 import { TargetBanner } from './components/TargetBanner';
 import { TopBar } from './components/TopBar';
 import { WordBank } from './components/WordBank';
-import { buildHintBank } from './data/languageHints';
 import { computeWordBankStatuses } from './engine/deduction';
 import { appendTokenToCode } from './engine/tokenizer';
 import { useSyntaxleState } from './hooks/useSyntaxleState';
@@ -23,6 +22,9 @@ export function App() {
     changeLanguage,
     stats,
     submitAttempt,
+    isLoading,
+    isSubmitting,
+    apiError,
     msUntilNextMidnight,
   } = useSyntaxleState();
 
@@ -44,11 +46,6 @@ export function App() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  const hintBank = useMemo(
-    () => buildHintBank(currentPuzzle, activeLanguage),
-    [currentPuzzle, activeLanguage]
-  );
-
   const tokenStatuses = useMemo(
     () => computeWordBankStatuses(dailyProgress.guesses),
     [dailyProgress.guesses]
@@ -63,9 +60,9 @@ export function App() {
   );
 
   const handleSubmit = useCallback(() => {
-    if (dailyProgress.status !== 'playing' || !code.trim()) return;
-    submitAttempt(code);
-  }, [code, dailyProgress.status, submitAttempt]);
+    if (dailyProgress.status !== 'playing' || !code.trim() || isSubmitting) return;
+    void submitAttempt(code);
+  }, [code, dailyProgress.status, isSubmitting, submitAttempt]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -102,7 +99,7 @@ export function App() {
         {/* Title + Persistent Language Selector */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-lg font-bold tracking-tight text-[#F4F4F6]">
-            #{dailyNumber} · {currentPuzzle.title}
+            #{dailyNumber} · {currentPuzzle ? currentPuzzle.title : 'Loading…'}
           </h1>
 
           <div className="flex items-center gap-2">
@@ -138,45 +135,54 @@ export function App() {
           </div>
         </div>
 
-        {/* Target Output / Objective Banner */}
-        <TargetBanner
-          key={`banner-${activeKey}`}
-          puzzle={currentPuzzle}
-          language={activeLanguage}
-        />
-
-        {/* Numbered Multi-Line Code Editor */}
-        <CodeEditorBoard
-          key={`editor-${activeKey}`}
-          puzzleId={currentPuzzle.id}
-          language={activeLanguage}
-          code={code}
-          guesses={dailyProgress.guesses}
-          status={dailyProgress.status}
-          onChangeCode={setCode}
-          onClear={() => setCode('')}
-          onSubmit={handleSubmit}
-        />
-
-        {/* Language Hint Bank (while playing) */}
-        {dailyProgress.status === 'playing' && (
-          <WordBank
-            key={`bank-${activeKey}`}
-            hintBank={hintBank}
-            tokenStatuses={tokenStatuses}
-            onInsertToken={handleInsertToken}
-          />
+        {apiError && (
+          <div className="rounded-xl border border-[#E11D48]/50 bg-[#E11D48]/10 px-4 py-3 text-xs text-rose-200">
+            {apiError}
+          </div>
         )}
 
-        {/* Post-Round Reveal Card + Countdown */}
-        <CompletionCard
-          key={`complete-${activeKey}`}
-          dailyNumber={dailyNumber}
-          puzzle={currentPuzzle}
-          language={activeLanguage}
-          progress={dailyProgress}
-          msUntilNextMidnight={msUntilNextMidnight}
-        />
+        {isLoading && !currentPuzzle ? (
+          <div className="rounded-xl border border-[#27272F] bg-[#16161B] p-8 text-center text-xs text-[#9CA3AF]">
+            Loading today’s Syntaxle puzzle…
+          </div>
+        ) : (
+          currentPuzzle && (
+            <>
+              <TargetBanner key={`banner-${activeKey}`} puzzle={currentPuzzle} />
+
+              <CodeEditorBoard
+                key={`editor-${activeKey}`}
+                puzzleId={currentPuzzle.id}
+                language={activeLanguage}
+                code={code}
+                guesses={dailyProgress.guesses}
+                status={dailyProgress.status}
+                isSubmitting={isSubmitting}
+                onChangeCode={setCode}
+                onClear={() => setCode('')}
+                onSubmit={handleSubmit}
+              />
+
+              {dailyProgress.status === 'playing' && (
+                <WordBank
+                  key={`bank-${activeKey}`}
+                  hintBank={currentPuzzle.hintBank}
+                  tokenStatuses={tokenStatuses}
+                  onInsertToken={handleInsertToken}
+                />
+              )}
+
+              <CompletionCard
+                key={`complete-${activeKey}`}
+                dailyNumber={dailyNumber}
+                puzzle={currentPuzzle}
+                language={activeLanguage}
+                progress={dailyProgress}
+                msUntilNextMidnight={msUntilNextMidnight}
+              />
+            </>
+          )
+        )}
       </main>
 
       <StatsModal

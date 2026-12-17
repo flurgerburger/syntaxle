@@ -1,14 +1,12 @@
 import { BookOpen, ShieldAlert, Target, TerminalSquare } from 'lucide-react';
-import { LANGUAGE_META, type Language, type Puzzle } from '../types/puzzle';
+import { LANGUAGE_META, type PublicDailyPuzzle } from '../types/puzzle';
 
 interface TargetBannerProps {
-  puzzle: Puzzle;
-  language: Language;
+  puzzle: PublicDailyPuzzle;
 }
 
-export function TargetBanner({ puzzle, language }: TargetBannerProps) {
-  const langMeta = LANGUAGE_META[language];
-  const variant = puzzle.variants[language];
+export function TargetBanner({ puzzle }: TargetBannerProps) {
+  const langMeta = LANGUAGE_META[puzzle.language];
 
   return (
     <section className="overflow-hidden rounded-xl border border-[#27272F] bg-[#16161B]">
@@ -30,8 +28,8 @@ export function TargetBanner({ puzzle, language }: TargetBannerProps) {
         </div>
 
         <span className="font-mono text-xs text-[#9CA3AF]">
-          {variant.solutionLines.length}{' '}
-          {variant.solutionLines.length === 1 ? 'line' : 'lines'} expected
+          {puzzle.expectedLineCount}{' '}
+          {puzzle.expectedLineCount === 1 ? 'line' : 'lines'} expected
         </span>
       </div>
 
@@ -44,23 +42,23 @@ export function TargetBanner({ puzzle, language }: TargetBannerProps) {
           </p>
         </div>
 
-        {variant.contextCode && (
+        {puzzle.givenContext && (
           <div className="rounded-lg border border-[#27272F] bg-[#0F0F12] px-3.5 py-2.5">
             <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
               Given Context
             </div>
             <pre className="overflow-x-auto font-mono text-xs leading-5 text-[#F4F4F6]">
-              {variant.contextCode}
+              {puzzle.givenContext}
             </pre>
           </div>
         )}
 
-        {variant.apiNote && (
+        {puzzle.apiConvention && (
           <div className="flex items-center gap-2 rounded-lg border border-[#27272F] bg-[#0F0F12] px-3.5 py-2 text-xs text-[#9CA3AF]">
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#FB7185]" />
             <span>
               <strong className="font-medium text-[#F4F4F6]">Convention:</strong>{' '}
-              {variant.apiNote}
+              {puzzle.apiConvention}
             </span>
           </div>
         )}

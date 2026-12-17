@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PUZZLES } from '../data/puzzles';
-import {
-  getDailyPuzzleInfo,
-  getMsUntilNextUtcMidnight,
-  getUtcDateKey,
-} from '../engine/daily';
-import { evaluateCodeAttempt, MAX_GUESSES } from '../engine/deduction';
-import type { DailyProgress, Language, PlayerStats } from '../types/puzzle';
+import { getMsUntilNextUtcMidnight, getUtcDateKey } from '../engine/daily';
+import { MAX_GUESSES } from '../engine/deduction';
+import type {
+  DailyProgress,
+  GuessAttempt,
+  Language,
+  PlayerStats,
+  PublicDailyPuzzle,
+  TraceStep,
+} from '../types/puzzle';
 
 const STORAGE_KEY_STATS = 'syntaxle_daily_stats_v1';
 const STORAGE_KEY_LANG = 'syntaxle_daily_lang_v1';
+const STORAGE_KEY_CLIENT_ID = 'syntaxle_client_id_v1';
 
 function dailyStorageKey(dateKey: string): string {
   return `syntaxle-v2-${dateKey}`;
@@ -33,17 +36,31 @@ function safeReadStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function getOrCreateClientId(): string {
+  try {
+    const existing = localStorage.getItem(STORAGE_KEY_CLIENT_ID);
+    if (existing) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `c_${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(STORAGE_KEY_CLIENT_ID, generated);
+    return generated;
+  } catch {
+    return 'browser-anon';
+  }
+}
+
 export function useSyntaxleState() {
   const [now, setNow] = useState<Date>(() => new Date());
+  const dateKey = getUtcDateKey(now);
+
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(() => {
     const saved = safeReadStorage<Language>(STORAGE_KEY_LANG, 'python');
     return ['python', 'javascript', 'csharp', 'cpp'].includes(saved)
       ? saved
       : 'python';
   });
-
-  const dailyInfo = getDailyPuzzleInfo(PUZZLES, now);
-  const { dateKey, dailyNumber, puzzle: currentPuzzle } = dailyInfo;
 
   const [dailyProgress, setDailyProgress] = useState<DailyProgress>(() => {
     const saved = safeReadStorage<DailyProgress | null>(
@@ -55,8 +72,8 @@ export function useSyntaxleState() {
     }
     return {
       dateKey,
-      dailyNumber,
-      puzzleId: currentPuzzle.id,
+      dailyNumber: 1,
+      puzzleId: '',
       language: selectedLanguage,
       guesses: [],
       lastCode: '',
@@ -64,9 +81,53 @@ export function useSyntaxleState() {
     };
   });
 
+  const [puzzle, setPuzzle] = useState<PublicDailyPuzzle | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+
   const [stats, setStats] = useState<PlayerStats>(() =>
     safeReadStorage<PlayerStats>(STORAGE_KEY_STATS, DEFAULT_STATS)
   );
+
+  const activeLanguage: Language =
+    dailyProgress.guesses.length > 0 ? dailyProgress.language : selectedLanguage;
+
+  // Fetch public daily puzzle metadata from /api/daily
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setApiError(null);
+
+    fetch(`/api/daily?lang=${encodeURIComponent(activeLanguage)}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody.error || `Failed to load daily puzzle (${res.status})`);
+        }
+        return (await res.json()) as PublicDailyPuzzle;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setPuzzle(data);
+        setDailyProgress((prev) => ({
+          ...prev,
+          dailyNumber: data.puzzleNumber,
+          puzzleId: data.id,
+        }));
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setApiError(err instanceof Error ? err.message : 'Failed to load daily puzzle');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dateKey, activeLanguage]);
 
   // Tick every second for UTC midnight rollover and countdown timer
   useEffect(() => {
@@ -75,18 +136,17 @@ export function useSyntaxleState() {
       setNow(currentNow);
       const nextKey = getUtcDateKey(currentNow);
       if (nextKey !== dailyProgress.dateKey) {
-        const nextInfo = getDailyPuzzleInfo(PUZZLES, currentNow);
         const saved = safeReadStorage<DailyProgress | null>(
-          dailyStorageKey(nextInfo.dateKey),
+          dailyStorageKey(nextKey),
           null
         );
         setDailyProgress(
-          saved && saved.dateKey === nextInfo.dateKey
+          saved && saved.dateKey === nextKey
             ? saved
             : {
-                dateKey: nextInfo.dateKey,
-                dailyNumber: nextInfo.dailyNumber,
-                puzzleId: nextInfo.puzzle.id,
+                dateKey: nextKey,
+                dailyNumber: dailyProgress.dailyNumber + 1,
+                puzzleId: '',
                 language: selectedLanguage,
                 guesses: [],
                 lastCode: '',
@@ -96,7 +156,7 @@ export function useSyntaxleState() {
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [dailyProgress.dateKey, selectedLanguage]);
+  }, [dailyProgress.dailyNumber, dailyProgress.dateKey, selectedLanguage]);
 
   useEffect(() => {
     try {
@@ -125,9 +185,6 @@ export function useSyntaxleState() {
     }
   }, [stats]);
 
-  const activeLanguage: Language =
-    dailyProgress.guesses.length > 0 ? dailyProgress.language : selectedLanguage;
-
   const changeLanguage = useCallback(
     (lang: Language) => {
       if (dailyProgress.guesses.length > 0) return;
@@ -138,66 +195,122 @@ export function useSyntaxleState() {
   );
 
   const submitAttempt = useCallback(
-    (playerCode: string) => {
-      if (dailyProgress.status !== 'playing' || !playerCode.trim()) return;
+    async (playerCode: string) => {
+      if (
+        dailyProgress.status !== 'playing' ||
+        !playerCode.trim() ||
+        isSubmitting ||
+        !puzzle
+      ) {
+        return;
+      }
 
-      const evaluated = evaluateCodeAttempt(
-        currentPuzzle,
-        activeLanguage,
-        playerCode
-      );
+      setIsSubmitting(true);
+      setApiError(null);
+      const attemptNumber = dailyProgress.guesses.length + 1;
 
-      setDailyProgress((prev) => {
-        if (prev.status !== 'playing') return prev;
-        const nextGuesses = [...prev.guesses, evaluated];
-        const won = evaluated.isCorrect;
-        const lost = !won && nextGuesses.length >= MAX_GUESSES;
-        const nextStatus = won ? 'won' : lost ? 'lost' : 'playing';
+      try {
+        const res = await fetch('/api/guess', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dateKey: puzzle.dateKey,
+            language: activeLanguage,
+            code: playerCode,
+            attemptNumber,
+            clientId: getOrCreateClientId(),
+          }),
+        });
 
-        if (nextStatus !== 'playing') {
-          setStats((s) => {
-            if (s.lastCompletedDate === prev.dateKey) return s;
-            const nextStreak = won ? s.currentStreak + 1 : 0;
-            const nextDist = { ...s.guessDistribution };
-            if (won) {
-              nextDist[nextGuesses.length] =
-                (nextDist[nextGuesses.length] ?? 0) + 1;
-            }
-            return {
-              played: s.played + 1,
-              won: s.won + (won ? 1 : 0),
-              currentStreak: nextStreak,
-              maxStreak: Math.max(s.maxStreak, nextStreak),
-              lastCompletedDate: prev.dateKey,
-              guessDistribution: nextDist,
-            };
-          });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `Submission failed (${res.status})`);
         }
 
-        return {
-          ...prev,
-          language: activeLanguage,
-          guesses: nextGuesses,
-          lastCode: playerCode,
-          status: nextStatus,
-          completedAt:
-            nextStatus !== 'playing' ? new Date().toISOString() : undefined,
+        const evaluated: GuessAttempt = {
+          code: playerCode,
+          lines: data.lines,
+          tokenStatuses: data.tokenStatuses,
+          syntaxErrorCount: data.syntaxErrorCount,
+          isCorrect: Boolean(data.isSolved),
         };
-      });
+
+        const isSolved = Boolean(data.isSolved);
+        const isGameOver = Boolean(data.isGameOver);
+        const nextStatus = isSolved
+          ? 'won'
+          : isGameOver || attemptNumber >= MAX_GUESSES
+            ? 'lost'
+            : 'playing';
+
+        setDailyProgress((prev) => {
+          if (prev.status !== 'playing') return prev;
+          const nextGuesses = [...prev.guesses, evaluated];
+
+          if (nextStatus !== 'playing') {
+            setStats((s) => {
+              if (s.lastCompletedDate === prev.dateKey) return s;
+              const nextStreak = isSolved ? s.currentStreak + 1 : 0;
+              const nextDist = { ...s.guessDistribution };
+              if (isSolved) {
+                nextDist[nextGuesses.length] =
+                  (nextDist[nextGuesses.length] ?? 0) + 1;
+              }
+              return {
+                played: s.played + 1,
+                won: s.won + (isSolved ? 1 : 0),
+                currentStreak: nextStreak,
+                maxStreak: Math.max(s.maxStreak, nextStreak),
+                lastCompletedDate: prev.dateKey,
+                guessDistribution: nextDist,
+              };
+            });
+          }
+
+          return {
+            ...prev,
+            dailyNumber: puzzle.puzzleNumber,
+            puzzleId: puzzle.id,
+            language: activeLanguage,
+            guesses: nextGuesses,
+            lastCode: playerCode,
+            status: nextStatus,
+            completedAt:
+              nextStatus !== 'playing' ? new Date().toISOString() : undefined,
+            referenceSolution: data.referenceSolution as string[] | undefined,
+            executionTrace: data.executionTrace as TraceStep[] | undefined,
+          };
+        });
+      } catch (err: unknown) {
+        setApiError(
+          err instanceof Error ? err.message : 'Failed to grade submission'
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
     },
-    [activeLanguage, currentPuzzle, dailyProgress.status]
+    [
+      activeLanguage,
+      dailyProgress.guesses.length,
+      dailyProgress.status,
+      isSubmitting,
+      puzzle,
+    ]
   );
 
   return {
     dateKey,
-    dailyNumber,
-    currentPuzzle,
+    dailyNumber: puzzle?.puzzleNumber ?? dailyProgress.dailyNumber,
+    currentPuzzle: puzzle,
     dailyProgress,
     activeLanguage,
     isLanguageLocked: dailyProgress.guesses.length > 0,
     changeLanguage,
     stats,
     submitAttempt,
+    isLoading,
+    isSubmitting,
+    apiError,
     msUntilNextMidnight: getMsUntilNextUtcMidnight(now),
   };
 }
