@@ -732,4 +732,144 @@ export const EXTRA_PUZZLES: Puzzle[] = [
       }
     ),
   },
+
+  {
+    id: 'count-evens',
+    number: 33,
+    title: 'Count Evens',
+    goal: 'Loop over nums, increment ev whenever an element is even (% 2 == 0), and print ev.',
+    expectedOutput: '2',
+    constraint: 'Use ev and % 2 == 0',
+    requiredIdentifiers: ['nums', 'ev'],
+    variants: makeVariants(
+      {
+        contextCode: 'nums = [2, 5, 8, 9]\nev = 0',
+        solutionLines: ['for x in nums:', '    if x % 2 == 0:', '        ev += 1', 'print(ev)'],
+        wordBank: wb([['for', 'keywords'], ['x', 'identifiers'], ['nums', 'identifiers'], ['if', 'keywords'], ['%', 'operators'], ['2', 'literals'], ['==', 'operators'], ['0', 'literals'], ['ev', 'identifiers'], ['print', 'keywords']]),
+        explanation: [{ step: 1, detail: '`2` and `8` are even, so `ev` becomes `2`.' }, { step: 2, detail: '`print(ev)` outputs `2`.' }],
+      },
+      {
+        contextCode: 'const nums = [2, 5, 8, 9];\nlet ev = 0;',
+        solutionLines: ['for (const x of nums) {', '  if (x % 2 === 0) {', '    ev++;', '  }', '}', 'console.log(ev);'],
+        wordBank: wb([['for', 'keywords'], ['x', 'identifiers'], ['nums', 'identifiers'], ['%', 'operators'], ['===', 'operators'], ['ev', 'identifiers'], ['++', 'operators'], ['console.log', 'keywords']]),
+        explanation: [{ step: 1, detail: '`ev` increments for `2` and `8`.' }, { step: 2, detail: '`console.log(ev);` logs `2`.' }],
+      },
+      {
+        contextCode: 'int[] nums = { 2, 5, 8, 9 };\nint ev = 0;',
+        solutionLines: ['foreach (int x in nums) {', '    if (x % 2 == 0) {', '        ev++;', '    }', '}', 'Console.WriteLine(ev);'],
+        wordBank: wb([['foreach', 'keywords'], ['x', 'identifiers'], ['nums', 'identifiers'], ['%', 'operators'], ['==', 'operators'], ['ev', 'identifiers'], ['++', 'operators'], ['Console.WriteLine', 'keywords']]),
+        explanation: [{ step: 1, detail: '`ev` increments for `2` and `8`.' }, { step: 2, detail: '`Console.WriteLine(ev);` prints `2`.' }],
+      },
+      {
+        contextCode: 'int nums[] = { 2, 5, 8, 9 };\nint ev = 0;',
+        solutionLines: ['for (int x : nums) {', '    if (x % 2 == 0) {', '        ev++;', '    }', '}', 'std::cout << ev << std::endl;'],
+        wordBank: wb([['for', 'keywords'], ['x', 'identifiers'], ['nums', 'identifiers'], ['%', 'operators'], ['==', 'operators'], ['ev', 'identifiers'], ['++', 'operators'], ['std::cout', 'keywords']]),
+        explanation: [{ step: 1, detail: '`ev` increments for `2` and `8`.' }, { step: 2, detail: '`std::cout << ev << std::endl;` prints `2`.' }],
+      }
+    ),
+  },
+
+  {
+    id: 'triple-function',
+    number: 34,
+    title: 'Triple Function',
+    goal: 'Define a function named triple taking n and returning n * 3, then print triple(4).',
+    expectedOutput: '12',
+    constraint: 'Define function triple',
+    requiredIdentifiers: ['triple'],
+    variants: makeVariants(
+      {
+        solutionLines: ['def triple(n):', '    return n * 3', 'print(triple(4))'],
+        wordBank: wb([['def', 'keywords'], ['triple', 'identifiers'], ['n', 'identifiers'], ['return', 'keywords'], ['*', 'operators'], ['3', 'literals'], ['4', 'literals'], ['print', 'keywords']]),
+        explanation: [{ step: 1, detail: '`triple(4)` returns `4 * 3 = 12`.' }, { step: 2, detail: '`print(triple(4))` outputs `12`.' }],
+      },
+      {
+        solutionLines: ['function triple(n) {', '  return n * 3;', '}', 'console.log(triple(4));'],
+        wordBank: wb([['function', 'keywords'], ['triple', 'identifiers'], ['n', 'identifiers'], ['return', 'keywords'], ['*', 'operators'], ['3', 'literals'], ['4', 'literals'], ['console.log', 'keywords']]),
+        explanation: [{ step: 1, detail: '`triple(4)` returns `12`.' }, { step: 2, detail: '`console.log(triple(4));` logs `12`.' }],
+      },
+      {
+        solutionLines: ['int triple(int n) {', '    return n * 3;', '}', 'Console.WriteLine(triple(4));'],
+        wordBank: wb([['int', 'keywords'], ['triple', 'identifiers'], ['n', 'identifiers'], ['return', 'keywords'], ['*', 'operators'], ['3', 'literals'], ['4', 'literals'], ['Console.WriteLine', 'keywords']]),
+        explanation: [{ step: 1, detail: '`triple(4)` returns `12`.' }, { step: 2, detail: '`Console.WriteLine(triple(4));` prints `12`.' }],
+      },
+      {
+        solutionLines: ['int triple(int n) {', '    return n * 3;', '}', 'std::cout << triple(4) << std::endl;'],
+        wordBank: wb([['int', 'keywords'], ['triple', 'identifiers'], ['n', 'identifiers'], ['return', 'keywords'], ['*', 'operators'], ['3', 'literals'], ['4', 'literals'], ['std::cout', 'keywords']]),
+        explanation: [{ step: 1, detail: '`triple(4)` returns `12`.' }, { step: 2, detail: '`std::cout << triple(4) << std::endl;` prints `12`.' }],
+      }
+    ),
+  },
+
+  {
+    id: 'sign-check',
+    number: 35,
+    title: 'Sign Check',
+    goal: 'Use an if / else statement to print "neg" if num < 0, otherwise print "pos".',
+    expectedOutput: 'neg',
+    constraint: 'Must use if / else',
+    requiredIdentifiers: ['num'],
+    variants: makeVariants(
+      {
+        contextCode: 'num = -4',
+        solutionLines: ['if num < 0:', '    print("neg")', 'else:', '    print("pos")'],
+        wordBank: wb([['if', 'keywords'], ['num', 'identifiers'], ['<', 'operators'], ['0', 'literals'], ['print', 'keywords'], ['"neg"', 'literals'], ['else', 'keywords'], ['"pos"', 'literals']]),
+        explanation: [{ step: 1, detail: '`-4 < 0` is `True`.' }, { step: 2, detail: '`print("neg")` outputs `neg`.' }],
+      },
+      {
+        contextCode: 'const num = -4;',
+        solutionLines: ['if (num < 0) {', '  console.log("neg");', '} else {', '  console.log("pos");', '}'],
+        wordBank: wb([['if', 'keywords'], ['num', 'identifiers'], ['<', 'operators'], ['0', 'literals'], ['console.log', 'keywords'], ['"neg"', 'literals'], ['else', 'keywords'], ['"pos"', 'literals']]),
+        explanation: [{ step: 1, detail: '`num < 0` is `true`.' }, { step: 2, detail: '`console.log("neg");` logs `neg`.' }],
+      },
+      {
+        contextCode: 'int num = -4;',
+        solutionLines: ['if (num < 0) {', '    Console.WriteLine("neg");', '} else {', '    Console.WriteLine("pos");', '}'],
+        wordBank: wb([['if', 'keywords'], ['num', 'identifiers'], ['<', 'operators'], ['0', 'literals'], ['Console.WriteLine', 'keywords'], ['"neg"', 'literals'], ['else', 'keywords'], ['"pos"', 'literals']]),
+        explanation: [{ step: 1, detail: '`num < 0` is `true`.' }, { step: 2, detail: '`Console.WriteLine("neg");` prints `neg`.' }],
+      },
+      {
+        contextCode: 'int num = -4;',
+        solutionLines: ['if (num < 0) {', '    std::cout << "neg" << std::endl;', '} else {', '    std::cout << "pos" << std::endl;', '}'],
+        wordBank: wb([['if', 'keywords'], ['num', 'identifiers'], ['<', 'operators'], ['0', 'literals'], ['std::cout', 'keywords'], ['"neg"', 'literals'], ['else', 'keywords'], ['"pos"', 'literals']]),
+        explanation: [{ step: 1, detail: '`num < 0` is `true`.' }, { step: 2, detail: '`std::cout << "neg" << std::endl;` prints `neg`.' }],
+      }
+    ),
+  },
+
+  {
+    id: 'prefix-pair-sum',
+    number: 36,
+    title: 'First Two Sum',
+    goal: 'Add the first two elements a[0] and a[1] into res, then print res.',
+    expectedOutput: '11',
+    constraint: 'Use a[0], a[1], and res',
+    requiredIdentifiers: ['a', 'res'],
+    variants: makeVariants(
+      {
+        contextCode: 'a = [3, 8, 1]',
+        solutionLines: ['res = a[0] + a[1]', 'print(res)'],
+        wordBank: wb([['res', 'identifiers'], ['a', 'identifiers'], ['0', 'literals'], ['1', 'literals'], ['+', 'operators'], ['print', 'keywords']]),
+        explanation: [{ step: 1, detail: '`a[0]` is `3` and `a[1]` is `8`.' }, { step: 2, detail: '`print(res)` outputs `11`.' }],
+      },
+      {
+        contextCode: 'const a = [3, 8, 1];',
+        solutionLines: ['const res = a[0] + a[1];', 'console.log(res);'],
+        wordBank: wb([['const', 'keywords'], ['res', 'identifiers'], ['a', 'identifiers'], ['0', 'literals'], ['1', 'literals'], ['+', 'operators'], ['console.log', 'keywords']]),
+        explanation: [{ step: 1, detail: '`3 + 8 = 11`.' }, { step: 2, detail: '`console.log(res);` logs `11`.' }],
+      },
+      {
+        contextCode: 'int[] a = { 3, 8, 1 };',
+        solutionLines: ['int res = a[0] + a[1];', 'Console.WriteLine(res);'],
+        wordBank: wb([['int', 'keywords'], ['res', 'identifiers'], ['a', 'identifiers'], ['0', 'literals'], ['1', 'literals'], ['+', 'operators'], ['Console.WriteLine', 'keywords']]),
+        explanation: [{ step: 1, detail: '`3 + 8 = 11`.' }, { step: 2, detail: '`Console.WriteLine(res);` prints `11`.' }],
+      },
+      {
+        contextCode: 'int a[] = { 3, 8, 1 };',
+        solutionLines: ['int res = a[0] + a[1];', 'std::cout << res << std::endl;'],
+        wordBank: wb([['int', 'keywords'], ['res', 'identifiers'], ['a', 'identifiers'], ['0', 'literals'], ['1', 'literals'], ['+', 'operators'], ['std::cout', 'keywords']]),
+        explanation: [{ step: 1, detail: '`3 + 8 = 11`.' }, { step: 2, detail: '`std::cout << res << std::endl;` prints `11`.' }],
+      }
+    ),
+  },
 ];
