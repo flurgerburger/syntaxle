@@ -1,8 +1,8 @@
-import type { Difficulty, Language, Puzzle, WordBankToken } from '../types/puzzle';
+import { tokenizeCodeInput } from '../engine/tokenizer';
+import type { Difficulty, Language, Puzzle, TokenCategory, WordBankToken } from '../types/puzzle';
 
 const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
   python: [
-    // Keywords & built-ins
     { text: 'print', category: 'keywords' },
     { text: 'return', category: 'keywords' },
     { text: 'def', category: 'keywords' },
@@ -12,27 +12,30 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: 'elif', category: 'keywords' },
     { text: 'else', category: 'keywords' },
     { text: 'while', category: 'keywords' },
-    { text: 'lambda', category: 'keywords' },
     { text: 'and', category: 'keywords' },
     { text: 'or', category: 'keywords' },
     { text: 'not', category: 'keywords' },
+    { text: 'is', category: 'keywords' },
     { text: 'range', category: 'keywords' },
     { text: 'len', category: 'keywords' },
-    { text: 'sum', category: 'keywords' },
-    // Identifiers
     { text: 'msg', category: 'identifiers' },
+    { text: 'sum', category: 'identifiers' },
+    { text: 'total', category: 'identifiers' },
+    { text: 'n', category: 'identifiers' },
     { text: 'x', category: 'identifiers' },
     { text: 'y', category: 'identifiers' },
     { text: 'i', category: 'identifiers' },
-    { text: 'n', category: 'identifiers' },
+    { text: 'a', category: 'identifiers' },
+    { text: 'b', category: 'identifiers' },
+    { text: 'score', category: 'identifiers' },
     { text: 'nums', category: 'identifiers' },
-    { text: 'evens', category: 'identifiers' },
-    { text: 'funcs', category: 'identifiers' },
-    { text: 'total', category: 'identifiers' },
-    { text: 'result', category: 'identifiers' },
-    { text: 'temp', category: 'identifiers' },
+    { text: 'arr', category: 'identifiers' },
     { text: 'val', category: 'identifiers' },
-    // Operators
+    { text: 'count', category: 'identifiers' },
+    { text: 'res', category: 'identifiers' },
+    { text: 'top', category: 'identifiers' },
+    { text: 'cnt', category: 'identifiers' },
+    { text: 'temp', category: 'identifiers' },
     { text: '=', category: 'operators' },
     { text: '==', category: 'operators' },
     { text: '!=', category: 'operators' },
@@ -44,21 +47,23 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: '-', category: 'operators' },
     { text: '*', category: 'operators' },
     { text: '/', category: 'operators' },
+    { text: '//', category: 'operators' },
     { text: '%', category: 'operators' },
-    { text: '**', category: 'operators' },
     { text: '+=', category: 'operators' },
-    // Literals
+    { text: '*=', category: 'operators' },
     { text: '0', category: 'literals' },
     { text: '1', category: 'literals' },
     { text: '2', category: 'literals' },
-    { text: '3', category: 'literals' },
     { text: '5', category: 'literals' },
+    { text: '6', category: 'literals' },
     { text: '10', category: 'literals' },
+    { text: '60', category: 'literals' },
     { text: 'True', category: 'literals' },
     { text: 'False', category: 'literals' },
     { text: 'None', category: 'literals' },
     { text: '"Hello World"', category: 'literals' },
-    // Delimiters
+    { text: '"Pass"', category: 'literals' },
+    { text: '"ok"', category: 'literals' },
     { text: '(', category: 'delimiters' },
     { text: ')', category: 'delimiters' },
     { text: '[', category: 'delimiters' },
@@ -67,7 +72,6 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: ',', category: 'delimiters' },
   ],
   javascript: [
-    // Keywords & built-ins
     { text: 'const', category: 'keywords' },
     { text: 'let', category: 'keywords' },
     { text: 'var', category: 'keywords' },
@@ -76,26 +80,27 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: 'if', category: 'keywords' },
     { text: 'else', category: 'keywords' },
     { text: 'for', category: 'keywords' },
+    { text: 'of', category: 'keywords' },
     { text: 'while', category: 'keywords' },
     { text: 'console.log', category: 'keywords' },
-    { text: 'sort', category: 'keywords' },
-    { text: 'map', category: 'keywords' },
-    { text: 'filter', category: 'keywords' },
-    { text: 'reduce', category: 'keywords' },
-    // Identifiers
-    { text: 'a', category: 'identifiers' },
-    { text: 'b', category: 'identifiers' },
+    { text: 'msg', category: 'identifiers' },
+    { text: 'sum', category: 'identifiers' },
+    { text: 'total', category: 'identifiers' },
+    { text: 'n', category: 'identifiers' },
     { text: 'x', category: 'identifiers' },
     { text: 'y', category: 'identifiers' },
     { text: 'i', category: 'identifiers' },
+    { text: 'a', category: 'identifiers' },
+    { text: 'b', category: 'identifiers' },
+    { text: 'score', category: 'identifiers' },
+    { text: 'nums', category: 'identifiers' },
+    { text: 'arr', category: 'identifiers' },
+    { text: 'length', category: 'identifiers' },
     { text: 'val', category: 'identifiers' },
     { text: 'count', category: 'identifiers' },
+    { text: 'res', category: 'identifiers' },
     { text: 'top', category: 'identifiers' },
-    { text: 'nums', category: 'identifiers' },
-    { text: 'sum', category: 'identifiers' },
-    { text: 'total', category: 'identifiers' },
-    { text: 'result', category: 'identifiers' },
-    // Operators
+    { text: 'cnt', category: 'identifiers' },
     { text: '=', category: 'operators' },
     { text: '==', category: 'operators' },
     { text: '===', category: 'operators' },
@@ -113,20 +118,22 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: '??', category: 'operators' },
     { text: '&&', category: 'operators' },
     { text: '||', category: 'operators' },
-    { text: '=>', category: 'operators' },
     { text: '+=', category: 'operators' },
-    // Literals
+    { text: '*=', category: 'operators' },
+    { text: '++', category: 'operators' },
     { text: '0', category: 'literals' },
     { text: '1', category: 'literals' },
     { text: '2', category: 'literals' },
+    { text: '5', category: 'literals' },
     { text: '6', category: 'literals' },
     { text: '10', category: 'literals' },
-    { text: '12', category: 'literals' },
+    { text: '60', category: 'literals' },
     { text: 'true', category: 'literals' },
     { text: 'false', category: 'literals' },
     { text: 'null', category: 'literals' },
-    { text: 'undefined', category: 'literals' },
-    // Delimiters
+    { text: '"Hello World"', category: 'literals' },
+    { text: '"Pass"', category: 'literals' },
+    { text: '"ok"', category: 'literals' },
     { text: '(', category: 'delimiters' },
     { text: ')', category: 'delimiters' },
     { text: '[', category: 'delimiters' },
@@ -134,40 +141,40 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: '{', category: 'delimiters' },
     { text: '}', category: 'delimiters' },
     { text: '.', category: 'delimiters' },
-    { text: ',', category: 'delimiters' },
     { text: ';', category: 'delimiters' },
   ],
   csharp: [
-    // Keywords & built-ins
     { text: 'int', category: 'keywords' },
     { text: 'string', category: 'keywords' },
+    { text: 'double', category: 'keywords' },
     { text: 'bool', category: 'keywords' },
     { text: 'var', category: 'keywords' },
     { text: 'for', category: 'keywords' },
     { text: 'foreach', category: 'keywords' },
+    { text: 'in', category: 'keywords' },
     { text: 'while', category: 'keywords' },
     { text: 'if', category: 'keywords' },
     { text: 'else', category: 'keywords' },
     { text: 'return', category: 'keywords' },
     { text: 'Console.WriteLine', category: 'keywords' },
-    { text: 'Select', category: 'keywords' },
-    { text: 'Where', category: 'keywords' },
-    { text: 'ToList', category: 'keywords' },
-    { text: 'ToArray', category: 'keywords' },
-    // Identifiers
-    { text: 'i', category: 'identifiers' },
-    { text: 'n', category: 'identifiers' },
-    { text: 'k', category: 'identifiers' },
-    { text: 'x', category: 'identifiers' },
+    { text: 'msg', category: 'identifiers' },
     { text: 'sum', category: 'identifiers' },
     { text: 'total', category: 'identifiers' },
+    { text: 'n', category: 'identifiers' },
+    { text: 'x', category: 'identifiers' },
+    { text: 'y', category: 'identifiers' },
+    { text: 'i', category: 'identifiers' },
+    { text: 'a', category: 'identifiers' },
+    { text: 'b', category: 'identifiers' },
+    { text: 'score', category: 'identifiers' },
+    { text: 'nums', category: 'identifiers' },
     { text: 'arr', category: 'identifiers' },
     { text: 'arr.Length', category: 'identifiers' },
-    { text: 'nums', category: 'identifiers' },
-    { text: 'scaled', category: 'identifiers' },
-    { text: 'result', category: 'identifiers' },
-    { text: 'temp', category: 'identifiers' },
-    // Operators
+    { text: 'val', category: 'identifiers' },
+    { text: 'count', category: 'identifiers' },
+    { text: 'res', category: 'identifiers' },
+    { text: 'top', category: 'identifiers' },
+    { text: 'cnt', category: 'identifiers' },
     { text: '=', category: 'operators' },
     { text: '==', category: 'operators' },
     { text: '!=', category: 'operators' },
@@ -180,62 +187,65 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: '*', category: 'operators' },
     { text: '/', category: 'operators' },
     { text: '%', category: 'operators' },
-    { text: '+=', category: 'operators' },
-    { text: '++', category: 'operators' },
-    { text: '--', category: 'operators' },
+    { text: '??', category: 'operators' },
     { text: '&&', category: 'operators' },
     { text: '||', category: 'operators' },
-    { text: '=>', category: 'operators' },
-    // Literals
+    { text: '+=', category: 'operators' },
+    { text: '*=', category: 'operators' },
+    { text: '++', category: 'operators' },
     { text: '0', category: 'literals' },
     { text: '1', category: 'literals' },
     { text: '2', category: 'literals' },
     { text: '5', category: 'literals' },
+    { text: '6', category: 'literals' },
     { text: '10', category: 'literals' },
-    { text: '15', category: 'literals' },
+    { text: '60', category: 'literals' },
     { text: 'true', category: 'literals' },
     { text: 'false', category: 'literals' },
     { text: 'null', category: 'literals' },
-    // Delimiters
+    { text: '"Hello World"', category: 'literals' },
+    { text: '"Pass"', category: 'literals' },
+    { text: '"ok"', category: 'literals' },
     { text: '(', category: 'delimiters' },
     { text: ')', category: 'delimiters' },
     { text: '[', category: 'delimiters' },
     { text: ']', category: 'delimiters' },
     { text: '{', category: 'delimiters' },
     { text: '}', category: 'delimiters' },
-    { text: '.', category: 'delimiters' },
-    { text: ',', category: 'delimiters' },
     { text: ';', category: 'delimiters' },
   ],
   cpp: [
-    // Keywords & built-ins
     { text: 'int', category: 'keywords' },
     { text: 'double', category: 'keywords' },
     { text: 'bool', category: 'keywords' },
     { text: 'auto', category: 'keywords' },
-    { text: 'const', category: 'keywords' },
+    { text: 'std::string', category: 'keywords' },
+    { text: 'std::cout', category: 'keywords' },
+    { text: 'std::endl', category: 'keywords' },
+    { text: 'static_cast', category: 'keywords' },
     { text: 'if', category: 'keywords' },
     { text: 'else', category: 'keywords' },
     { text: 'for', category: 'keywords' },
     { text: 'while', category: 'keywords' },
     { text: 'return', category: 'keywords' },
-    { text: 'static_cast', category: 'keywords' },
-    { text: 'std::cout', category: 'keywords' },
-    { text: 'std::endl', category: 'keywords' },
-    { text: 'std::cin', category: 'keywords' },
-    // Identifiers
-    { text: 'a', category: 'identifiers' },
-    { text: 'b', category: 'identifiers' },
+    { text: 'msg', category: 'identifiers' },
+    { text: 'sum', category: 'identifiers' },
+    { text: 'total', category: 'identifiers' },
+    { text: 'n', category: 'identifiers' },
     { text: 'x', category: 'identifiers' },
     { text: 'y', category: 'identifiers' },
     { text: 'i', category: 'identifiers' },
-    { text: 'p', category: 'identifiers' },
-    { text: 'ok', category: 'identifiers' },
-    { text: 'sum', category: 'identifiers' },
-    { text: 'total', category: 'identifiers' },
-    { text: 'result', category: 'identifiers' },
-    { text: 'temp', category: 'identifiers' },
-    // Operators
+    { text: 'a', category: 'identifiers' },
+    { text: 'b', category: 'identifiers' },
+    { text: 'score', category: 'identifiers' },
+    { text: 'nums', category: 'identifiers' },
+    { text: 'arr', category: 'identifiers' },
+    { text: 'val', category: 'identifiers' },
+    { text: 'count', category: 'identifiers' },
+    { text: 'hasCount', category: 'identifiers' },
+    { text: 'res', category: 'identifiers' },
+    { text: 'top', category: 'identifiers' },
+    { text: 'cnt', category: 'identifiers' },
     { text: '=', category: 'operators' },
     { text: '==', category: 'operators' },
     { text: '!=', category: 'operators' },
@@ -249,31 +259,32 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
     { text: '/', category: 'operators' },
     { text: '%', category: 'operators' },
     { text: '<<', category: 'operators' },
-    { text: '>>', category: 'operators' },
     { text: '&&', category: 'operators' },
     { text: '||', category: 'operators' },
-    { text: '&', category: 'operators' },
-    { text: '!', category: 'operators' },
+    { text: '+=', category: 'operators' },
+    { text: '*=', category: 'operators' },
     { text: '++', category: 'operators' },
-    // Literals
+    { text: '?', category: 'operators' },
     { text: '0', category: 'literals' },
     { text: '1', category: 'literals' },
     { text: '2', category: 'literals' },
+    { text: '3', category: 'literals' },
     { text: '5', category: 'literals' },
+    { text: '6', category: 'literals' },
     { text: '10', category: 'literals' },
-    { text: '21', category: 'literals' },
-    { text: '42', category: 'literals' },
+    { text: '60', category: 'literals' },
     { text: 'true', category: 'literals' },
     { text: 'false', category: 'literals' },
-    { text: 'nullptr', category: 'literals' },
-    // Delimiters
+    { text: '"Hello World"', category: 'literals' },
+    { text: '"Pass"', category: 'literals' },
+    { text: '"ok"', category: 'literals' },
     { text: '(', category: 'delimiters' },
     { text: ')', category: 'delimiters' },
-    { text: '{', category: 'delimiters' },
-    { text: '}', category: 'delimiters' },
     { text: '[', category: 'delimiters' },
     { text: ']', category: 'delimiters' },
-    { text: ',', category: 'delimiters' },
+    { text: '{', category: 'delimiters' },
+    { text: '}', category: 'delimiters' },
+    { text: ':', category: 'delimiters' },
     { text: ';', category: 'delimiters' },
   ],
 };
@@ -284,24 +295,43 @@ const TARGET_BANK_SIZE: Record<Difficulty, number> = {
   Hard: 50,
 };
 
-/**
- * Builds a rich, deterministic 34-50+ token Hint Bank for a puzzle by combining
- * its puzzle-specific tokens with the broader language distractor pool.
- */
-export function buildHintBank(puzzle: Puzzle): WordBankToken[] {
+function inferCategory(token: string): TokenCategory {
+  if (/^[()[\]{};:,.]$/.test(token)) return 'delimiters';
+  if (/^(=|==|===|!=|!==|<|<=|>|>=|\+|-|\*|\/|\/\/|%|\+=|\*=|\+\+|--|&&|\|\||\?\?|<<|\?)$/.test(token)) {
+    return 'operators';
+  }
+  if (/^(\d+|".*"|'.*'|true|false|True|False|null|None)$/.test(token)) {
+    return 'literals';
+  }
+  return 'identifiers';
+}
+
+export function buildHintBank(puzzle: Puzzle, language: Language): WordBankToken[] {
+  const variant = puzzle.variants[language];
   const seen = new Set<string>();
   const result: WordBankToken[] = [];
+  const pool = LANGUAGE_HINT_POOLS[language];
+  const poolCategoryMap = new Map(pool.map((t) => [t.text, t.category]));
 
-  for (const tok of puzzle.wordBank) {
+  for (const tok of variant.wordBank) {
     if (!seen.has(tok.text)) {
       seen.add(tok.text);
       result.push(tok);
     }
   }
 
-  const targetSize = TARGET_BANK_SIZE[puzzle.difficulty];
-  const pool = LANGUAGE_HINT_POOLS[puzzle.language];
+  // Ensure every token in the solution is guaranteed to be in the hint bank
+  for (const tokText of tokenizeCodeInput(variant.solutionLines.join('\n'))) {
+    if (!seen.has(tokText)) {
+      seen.add(tokText);
+      result.push({
+        text: tokText,
+        category: poolCategoryMap.get(tokText) ?? inferCategory(tokText),
+      });
+    }
+  }
 
+  const targetSize = TARGET_BANK_SIZE[puzzle.difficulty];
   for (const tok of pool) {
     if (result.length >= targetSize) break;
     if (!seen.has(tok.text)) {
@@ -310,6 +340,5 @@ export function buildHintBank(puzzle: Puzzle): WordBankToken[] {
     }
   }
 
-  // If pool had even more items and we haven't hit target, or if we want all pool items up to targetSize
   return result;
 }

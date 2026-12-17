@@ -13,37 +13,41 @@ export const TOKEN_CATEGORY_LABELS: Record<TokenCategory, string> = {
   keywords: 'Keywords & Built-ins',
   identifiers: 'Variables & Identifiers',
   operators: 'Operators',
-  literals: 'Literals & Expressions',
+  literals: 'Literals & Values',
   delimiters: 'Delimiters & Punctuation',
 };
 
 export const LANGUAGE_META: Record<
   Language,
-  { label: string; short: string; badgeClass: string; dotClass: string }
+  { label: string; short: string; runtime: string; badgeClass: string; dotClass: string }
 > = {
   python: {
-    label: 'Python 3',
+    label: 'Python',
     short: 'PY',
-    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-    dotClass: 'bg-sky-400',
+    runtime: 'Python 3.12',
+    badgeClass: 'bg-[#E11D48]/15 text-rose-300 border-[#E11D48]/35',
+    dotClass: 'bg-[#E11D48]',
   },
   javascript: {
     label: 'JavaScript',
     short: 'JS',
+    runtime: 'ES2022+',
     badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
     dotClass: 'bg-amber-400',
-  },
-  cpp: {
-    label: 'C++20',
-    short: 'C++',
-    badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-    dotClass: 'bg-indigo-400',
   },
   csharp: {
     label: 'C#',
     short: 'C#',
+    runtime: 'C# 12 / .NET 8',
     badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
     dotClass: 'bg-emerald-400',
+  },
+  cpp: {
+    label: 'C++',
+    short: 'C++',
+    runtime: 'C++20',
+    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+    dotClass: 'bg-sky-400',
   },
 };
 
@@ -57,42 +61,48 @@ export interface TraceStep {
   detail: string;
 }
 
+export interface PuzzleVariant {
+  contextCode?: string;
+  solutionLines: string[];
+  wordBank: WordBankToken[];
+  explanation: TraceStep[];
+}
+
 export interface Puzzle {
   id: string;
   number: number;
   title: string;
   difficulty: Difficulty;
-  language: Language;
-  runtime: string;
   goal: string;
-  contextCode?: string; // Optional setup context shown above the puzzle
   expectedOutput: string;
-  solutionTokens: string[];
-  acceptedVariants?: string[][];
-  formattedCode: string;
-  wordBank: WordBankToken[];
-  explanation: TraceStep[];
+  constraint?: string;
+  variants: Record<Language, PuzzleVariant>;
 }
 
 export type TileStatus = 'exact' | 'present' | 'absent';
 export type BankTokenStatus = TileStatus | 'unused';
 
-export interface EvaluatedSlot {
-  token: string;
+export interface LineFeedback {
+  lineNumber: number; // 1-indexed in player's editor
+  text: string;
   status: TileStatus;
+  syntaxError?: string;
 }
 
-export interface GuessRow {
-  tokens: string[];
-  slots: EvaluatedSlot[];
+export interface GuessAttempt {
+  code: string;
+  lines: LineFeedback[];
+  tokenStatuses: { token: string; status: TileStatus }[];
+  syntaxErrorCount: number;
   isCorrect: boolean;
 }
 
 export type RoundStatus = 'playing' | 'won' | 'lost';
 
 export interface PuzzleProgress {
-  puzzleId: string;
-  guesses: GuessRow[];
+  key: string; // `${puzzleId}:${language}`
+  guesses: GuessAttempt[];
+  lastCode: string;
   status: RoundStatus;
   completedAt?: string;
 }
