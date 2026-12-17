@@ -76,23 +76,31 @@ export interface Puzzle {
   goal: string;
   expectedOutput: string;
   constraint?: string;
+  requiredIdentifiers?: string[];
   variants: Record<Language, PuzzleVariant>;
 }
 
 export type TileStatus = 'exact' | 'present' | 'absent';
 export type BankTokenStatus = TileStatus | 'unused';
 
+export interface TokenEvaluation {
+  token: string;
+  status: TileStatus;
+}
+
 export interface LineFeedback {
   lineNumber: number; // 1-indexed in player's editor
   text: string;
   status: TileStatus;
+  tokens: TokenEvaluation[];
   syntaxError?: string;
+  note?: string;
 }
 
 export interface GuessAttempt {
   code: string;
   lines: LineFeedback[];
-  tokenStatuses: { token: string; status: TileStatus }[];
+  tokenStatuses: TokenEvaluation[];
   syntaxErrorCount: number;
   isCorrect: boolean;
 }

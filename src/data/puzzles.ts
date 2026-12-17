@@ -10,6 +10,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Store the string "Hello World" in a variable named msg and print it.',
     expectedOutput: 'Hello World',
     constraint: 'Use variable msg',
+    requiredIdentifiers: ['msg'],
     variants: {
       python: {
         solutionLines: ['msg = "Hello World"', 'print(msg)'],
@@ -88,6 +89,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Add 10 and 5 into a variable named sum and print it.',
     expectedOutput: '15',
     constraint: 'Use variable sum',
+    requiredIdentifiers: ['sum'],
     variants: {
       python: {
         solutionLines: ['sum = 10 + 5', 'print(sum)'],
@@ -164,6 +166,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Store 6 in a variable named n, then print n * 2.',
     expectedOutput: '12',
     constraint: 'Use variable n',
+    requiredIdentifiers: ['n'],
     variants: {
       python: {
         solutionLines: ['n = 6', 'print(n * 2)'],
@@ -239,6 +242,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Check if score >= 60 using an if statement and print "Pass".',
     expectedOutput: 'Pass',
     constraint: 'Must use an if statement',
+    requiredIdentifiers: ['score'],
     variants: {
       python: {
         contextCode: 'score = 75',
@@ -317,6 +321,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Loop through nums, add only even numbers (x % 2 == 0) into total, and print total.',
     expectedOutput: '6',
     constraint: 'Use total and % 2 == 0',
+    requiredIdentifiers: ['nums', 'total'],
     variants: {
       python: {
         contextCode: 'nums = [1, 2, 3, 4]\ntotal = 0',
@@ -425,6 +430,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Assign val to count when count is non-null (preserving 0, otherwise 10) and print val.',
     expectedOutput: '0',
     constraint: 'Use count and val',
+    requiredIdentifiers: ['count', 'val', 'hasCount'],
     variants: {
       python: {
         contextCode: 'count = 0',
@@ -503,6 +509,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Loop with index i while i < length, add arr[i] into sum, and print sum.',
     expectedOutput: '12',
     constraint: 'Use while loop and sum',
+    requiredIdentifiers: ['arr', 'sum', 'i'],
     variants: {
       python: {
         contextCode: 'arr = [2, 4, 6]\nsum = 0\ni = 0',
@@ -587,6 +594,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Divide a by b using floating-point division into y (so result is 2.5, not 2) and print y.',
     expectedOutput: '2.5',
     constraint: 'Avoid integer truncation',
+    requiredIdentifiers: ['a', 'b'],
     variants: {
       python: {
         contextCode: 'a = 5\nb = 2',
@@ -664,7 +672,8 @@ export const PUZZLES: Puzzle[] = [
     difficulty: 'Hard',
     goal: 'Compute 4! (24) by multiplying res by i from 1 to n in a loop, then print res.',
     expectedOutput: '24',
-    constraint: 'Use loop, res, and i',
+    constraint: 'Use loop and res',
+    requiredIdentifiers: ['n', 'res'],
     variants: {
       python: {
         contextCode: 'n = 4\nres = 1',
@@ -749,6 +758,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Loop through nums, update top whenever x > top, and print top.',
     expectedOutput: '10',
     constraint: 'Use top and an if check',
+    requiredIdentifiers: ['nums', 'top'],
     variants: {
       python: {
         contextCode: 'nums = [2, 10, 9]\ntop = nums[0]',
@@ -854,6 +864,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Loop over nums, increment cnt whenever x > 0, and print cnt.',
     expectedOutput: '2',
     constraint: 'Use cnt and > 0',
+    requiredIdentifiers: ['nums', 'cnt'],
     variants: {
       python: {
         contextCode: 'nums = [-1, 3, 0, 5]\ncnt = 0',
@@ -959,6 +970,7 @@ export const PUZZLES: Puzzle[] = [
     goal: 'Use a short-circuit if condition checking y != 0 and x / y > 1, then print "ok".',
     expectedOutput: 'ok',
     constraint: 'Use short-circuit && / and',
+    requiredIdentifiers: ['x', 'y'],
     variants: {
       python: {
         contextCode: 'x = 4\ny = 2',

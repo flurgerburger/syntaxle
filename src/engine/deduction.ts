@@ -7,7 +7,13 @@ import {
   type Puzzle,
   type PuzzleProgress,
   type TileStatus,
+  type TokenEvaluation,
 } from '../types/puzzle';
+import {
+  canonicalizeTokens,
+  checkJavaScriptBehavior,
+  normalizeSemanticTokens,
+} from './alphaEquiv';
 import { checkCodeSyntax } from './syntaxCheck';
 import { tokenizeCodeInput } from './tokenizer';
 
@@ -59,75 +65,215 @@ export function evaluateCodeAttempt(
   playerCode: string
 ): GuessAttempt {
   const variant = puzzle.variants[language];
-  const targetLineTokens = variant.solutionLines.map((line) =>
+  const requiredIds = puzzle.requiredIdentifiers ?? [];
+
+  const targetLineRawTokens = variant.solutionLines.map((line) =>
     tokenizeCodeInput(line)
   );
-  const targetAllTokens = targetLineTokens.flat();
-  const targetTokenSet = new Set(targetAllTokens);
+  const targetAllRawTokens = targetLineRawTokens.flat();
+  const targetCanonResult = canonicalizeTokens(
+    targetAllRawTokens,
+    language,
+    requiredIds
+  );
+
+  // Map each target line using the global target varToPlaceholder map
+  const targetLinesCanon = targetLineRawTokens.map((lineToks) =>
+    lineToks.map((t) => targetCanonResult.varToPlaceholder.get(t) ?? t)
+  );
+  const targetLineKeySet = new Set(
+    targetLinesCanon.map((lt) => normalizeSemanticTokens(lt).join(' '))
+  );
+
+  // Pre-given context lines (to prevent false yellows on redundant setup lines)
+  const contextLineKeys = new Set(
+    (variant.contextCode ?? '')
+      .split(/\r?\n/)
+      .map((l) => tokenizeCodeInput(l).join(' '))
+      .filter((k) => k.length > 0)
+  );
 
   const syntaxErrors = checkCodeSyntax(playerCode, language);
+  const syntaxErrorCount = syntaxErrors.size;
+
   const rawLines = playerCode.split(/\r?\n/);
+  const playerAllRawTokens = tokenizeCodeInput(playerCode);
+  const playerCanonResult = canonicalizeTokens(
+    playerAllRawTokens,
+    language,
+    requiredIds
+  );
 
-  const lineFeedbacks: LineFeedback[] = [];
-  let logicalLineIdx = 0;
+  // Overall correctness: alpha-equivalent OR semantic-normalized OR JS behavioral execution
+  const alphaMatch = arraysEqual(
+    playerCanonResult.canonical,
+    targetCanonResult.canonical
+  );
+  const semanticMatch = arraysEqual(
+    normalizeSemanticTokens(playerCanonResult.canonical),
+    normalizeSemanticTokens(targetCanonResult.canonical)
+  );
+  const jsBehavioralMatch =
+    language === 'javascript' &&
+    syntaxErrorCount === 0 &&
+    checkJavaScriptBehavior(
+      variant.contextCode,
+      playerCode,
+      puzzle.expectedOutput,
+      requiredIds
+    );
 
+  const isCorrect =
+    syntaxErrorCount === 0 && (alphaMatch || semanticMatch || jsBehavioralMatch);
+
+  // Build strict remaining-token budget for Yellow capping
+  const remainingBudget = new Map<string, number>();
+  for (const tok of targetCanonResult.canonical) {
+    remainingBudget.set(tok, (remainingBudget.get(tok) ?? 0) + 1);
+  }
+
+  // First pass: identify exact lines and consume their tokens from budget
+  const lineInfos: {
+    lineNumber: number;
+    text: string;
+    rawTokens: string[];
+    canonTokens: string[];
+    syntaxError?: string;
+    isBlank: boolean;
+    isExact: boolean;
+    isRedundantContext: boolean;
+  }[] = [];
+
+  let logicalIdx = 0;
   rawLines.forEach((rawLine, idx) => {
     const lineNumber = idx + 1;
     const trimmed = rawLine.trim();
     const syntaxError = syntaxErrors.get(lineNumber);
 
     if (!trimmed) {
-      lineFeedbacks.push({
+      lineInfos.push({
         lineNumber,
         text: rawLine,
-        status: 'absent',
+        rawTokens: [],
+        canonTokens: [],
+        isBlank: true,
+        isExact: false,
+        isRedundantContext: false,
       });
       return;
     }
 
-    const lineTokens = tokenizeCodeInput(trimmed);
-    const expectedLineTokens = targetLineTokens[logicalLineIdx];
+    const rawTokens = tokenizeCodeInput(trimmed);
+    const canonTokens = rawTokens.map(
+      (t) => playerCanonResult.varToPlaceholder.get(t) ?? t
+    );
 
-    let status: TileStatus = 'absent';
-    if (
-      !syntaxError &&
-      expectedLineTokens &&
-      arraysEqual(lineTokens, expectedLineTokens)
-    ) {
-      status = 'exact';
-    } else if (lineTokens.some((tok) => targetTokenSet.has(tok))) {
-      status = 'present';
+    const expectedLineCanon = targetLinesCanon[logicalIdx];
+    const lineExact =
+      isCorrect ||
+      (!syntaxError &&
+        Boolean(expectedLineCanon) &&
+        arraysEqual(
+          normalizeSemanticTokens(canonTokens),
+          normalizeSemanticTokens(expectedLineCanon)
+        ));
+
+    const rawLineKey = rawTokens.join(' ');
+    const canonLineKey = normalizeSemanticTokens(canonTokens).join(' ');
+    const isRedundantContext =
+      !lineExact &&
+      contextLineKeys.has(rawLineKey) &&
+      !targetLineKeySet.has(canonLineKey);
+
+    if (lineExact) {
+      for (const ct of canonTokens) {
+        const cur = remainingBudget.get(ct) ?? 0;
+        if (cur > 0) remainingBudget.set(ct, cur - 1);
+      }
     }
 
-    lineFeedbacks.push({
+    lineInfos.push({
       lineNumber,
       text: rawLine,
-      status,
+      rawTokens,
+      canonTokens,
       syntaxError,
+      isBlank: false,
+      isExact: lineExact,
+      isRedundantContext,
     });
-
-    logicalLineIdx++;
+    logicalIdx++;
   });
 
-  const submittedTokens = tokenizeCodeInput(playerCode);
-  const tokenEvaluations = evaluateTokenSequence(
-    submittedTokens,
-    targetAllTokens
-  );
+  // Second pass: evaluate non-exact lines against remaining budget (no false yellows!)
+  const allTokenEvaluations: TokenEvaluation[] = [];
+  const lineFeedbacks: LineFeedback[] = lineInfos.map((info) => {
+    if (info.isBlank) {
+      return {
+        lineNumber: info.lineNumber,
+        text: info.text,
+        status: 'absent',
+        tokens: [],
+      };
+    }
 
-  const tokenStatuses = submittedTokens.map((token, idx) => ({
-    token,
-    status: tokenEvaluations[idx],
-  }));
+    if (info.isExact) {
+      const tokens: TokenEvaluation[] = info.rawTokens.map((tok) => ({
+        token: tok,
+        status: 'exact',
+      }));
+      allTokenEvaluations.push(...tokens);
+      return {
+        lineNumber: info.lineNumber,
+        text: info.text,
+        status: 'exact',
+        tokens,
+        syntaxError: info.syntaxError,
+      };
+    }
 
-  const syntaxErrorCount = syntaxErrors.size;
-  const isCorrect =
-    syntaxErrorCount === 0 && arraysEqual(submittedTokens, targetAllTokens);
+    if (info.isRedundantContext) {
+      const tokens: TokenEvaluation[] = info.rawTokens.map((tok) => ({
+        token: tok,
+        status: 'absent',
+      }));
+      allTokenEvaluations.push(...tokens);
+      return {
+        lineNumber: info.lineNumber,
+        text: info.text,
+        status: 'absent',
+        tokens,
+        syntaxError: info.syntaxError,
+        note: 'Already given in context',
+      };
+    }
+
+    let hasPresentToken = false;
+    const tokens: TokenEvaluation[] = info.rawTokens.map((tok, tIdx) => {
+      const ct = info.canonTokens[tIdx];
+      const avail = remainingBudget.get(ct) ?? 0;
+      if (avail > 0) {
+        remainingBudget.set(ct, avail - 1);
+        hasPresentToken = true;
+        return { token: tok, status: 'present' };
+      }
+      return { token: tok, status: 'absent' };
+    });
+
+    allTokenEvaluations.push(...tokens);
+    return {
+      lineNumber: info.lineNumber,
+      text: info.text,
+      status: hasPresentToken ? 'present' : 'absent',
+      tokens,
+      syntaxError: info.syntaxError,
+    };
+  });
 
   return {
     code: playerCode,
     lines: lineFeedbacks,
-    tokenStatuses,
+    tokenStatuses: allTokenEvaluations,
     syntaxErrorCount,
     isCorrect,
   };
