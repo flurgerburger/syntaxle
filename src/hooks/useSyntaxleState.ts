@@ -12,7 +12,7 @@ const STORAGE_KEY_STATS = 'syntaxle_daily_stats_v1';
 const STORAGE_KEY_LANG = 'syntaxle_daily_lang_v1';
 
 function dailyStorageKey(dateKey: string): string {
-  return `syntaxle-${dateKey}`;
+  return `syntaxle-v2-${dateKey}`;
 }
 
 const DEFAULT_STATS: PlayerStats = {
