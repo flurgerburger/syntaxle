@@ -1,12 +1,12 @@
 import type { Puzzle } from '../types/puzzle';
+import { EXTRA_PUZZLES } from './puzzlesExtra';
 
-export const PUZZLES: Puzzle[] = [
+const BASE_PUZZLES: Puzzle[] = [
   // ======================== EASY (4 puzzles) ========================
   {
     id: 'hello-variable',
     number: 1,
     title: 'Hello Variable',
-    difficulty: 'Easy',
     goal: 'Store the string "Hello World" in a variable named msg and print it.',
     expectedOutput: 'Hello World',
     constraint: 'Use variable msg',
@@ -86,7 +86,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'sum-and-print',
     number: 2,
     title: 'Sum & Print',
-    difficulty: 'Easy',
     goal: 'Add 10 and 5 into a variable named sum and print it.',
     expectedOutput: '15',
     constraint: 'Use variable sum',
@@ -163,7 +162,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'double-and-print',
     number: 3,
     title: 'Double & Print',
-    difficulty: 'Easy',
     goal: 'Store 6 in a variable named n, then print n * 2.',
     expectedOutput: '12',
     constraint: 'Use variable n',
@@ -239,7 +237,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'pass-check',
     number: 4,
     title: 'Pass Check',
-    difficulty: 'Easy',
     goal: 'Check if score >= 60 using an if statement and print "Pass".',
     expectedOutput: 'Pass',
     constraint: 'Must use an if statement',
@@ -318,7 +315,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'even-sum-loop',
     number: 5,
     title: 'Sum of Evens',
-    difficulty: 'Medium',
     goal: 'Loop through nums, add only even numbers (x % 2 == 0) into total, and print total.',
     expectedOutput: '6',
     constraint: 'Use total and % 2 == 0',
@@ -427,7 +423,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'even-or-odd',
     number: 6,
     title: 'Even or Odd',
-    difficulty: 'Medium',
     goal: 'Use an if / else statement to print "Even" if n % 2 == 0, otherwise print "Odd".',
     expectedOutput: 'Odd',
     constraint: 'Must use if / else',
@@ -521,7 +516,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'bounds-safe-sum',
     number: 7,
     title: 'Bounds-Safe Sum',
-    difficulty: 'Medium',
     goal: 'Loop with index i while i < length, add arr[i] into sum, and print sum.',
     expectedOutput: '12',
     constraint: 'Use while loop and sum',
@@ -610,7 +604,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'array-ends-sum',
     number: 8,
     title: 'First & Last Sum',
-    difficulty: 'Medium',
     goal: 'Add the first element (index 0) and last element (index 2) of nums into ans, then print ans.',
     expectedOutput: '13',
     constraint: 'Use nums[0] and nums[2]',
@@ -696,7 +689,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'factorial-loop',
     number: 9,
     title: 'Factorial Accumulator',
-    difficulty: 'Hard',
     goal: 'Compute 4! (24) by multiplying res by i from 1 to n in a loop, then print res.',
     expectedOutput: '24',
     constraint: 'Use loop and res',
@@ -781,7 +773,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'max-element',
     number: 10,
     title: 'Find Maximum',
-    difficulty: 'Hard',
     goal: 'Loop through nums, update top whenever x > top, and print top.',
     expectedOutput: '10',
     constraint: 'Use top and an if check',
@@ -887,7 +878,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'count-positive',
     number: 11,
     title: 'Count Positives',
-    difficulty: 'Hard',
     goal: 'Loop over nums, increment cnt whenever x > 0, and print cnt.',
     expectedOutput: '2',
     constraint: 'Use cnt and > 0',
@@ -993,7 +983,6 @@ export const PUZZLES: Puzzle[] = [
     id: 'basic-double-function',
     number: 12,
     title: 'Double Function',
-    difficulty: 'Hard',
     goal: 'Define a function named doubleVal that takes an integer x and returns x * 2, then print doubleVal(7).',
     expectedOutput: '14',
     constraint: 'Define function doubleVal',
@@ -1074,3 +1063,5 @@ export const PUZZLES: Puzzle[] = [
     },
   },
 ];
+
+export const PUZZLES: Puzzle[] = [...BASE_PUZZLES, ...EXTRA_PUZZLES];
