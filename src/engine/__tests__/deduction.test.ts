@@ -120,4 +120,56 @@ describe('Multi-Line Syntax Checker & Gutter Deduction', () => {
     expect(share).toContain('🟩🟩');
     expect(share).not.toContain('Hello World');
   });
+
+  it('accepts alpha-equivalent local/loop variable names while enforcing required identifiers', () => {
+    const evens = PUZZLES.find((p) => p.id === 'even-sum-loop')!;
+    // Using `i` instead of `x` should pass cleanly
+    const validAlias = evaluateCodeAttempt(
+      evens,
+      'python',
+      'for i in nums:\n    if i % 2 == 0:\n        total += i\nprint(total)'
+    );
+    expect(validAlias.isCorrect).toBe(true);
+    expect(validAlias.lines.every((l) => l.status === 'exact')).toBe(true);
+
+    // Inconsistent binding (`i` then `j`) must NOT pass
+    const inconsistent = evaluateCodeAttempt(
+      evens,
+      'python',
+      'for i in nums:\n    if j % 2 == 0:\n        total += i\nprint(total)'
+    );
+    expect(inconsistent.isCorrect).toBe(false);
+
+    // Renaming required identifier `total` -> `acc` must NOT pass
+    const renamedRequired = evaluateCodeAttempt(
+      evens,
+      'python',
+      'for i in nums:\n    if i % 2 == 0:\n        acc += i\nprint(acc)'
+    );
+    expect(renamedRequired.isCorrect).toBe(false);
+  });
+
+  it('prevents false yellows on redundant context lines and caps duplicate tokens', () => {
+    const evens = PUZZLES.find((p) => p.id === 'even-sum-loop')!;
+    // `total = 0` is already in contextCode -> must be Gray (`absent`), never Yellow
+    const attempt = evaluateCodeAttempt(
+      evens,
+      'python',
+      'total = 0\nfor x in nums:\n    if x % 2 == 0:\n        total += x\nprint(total)\nprint(total)'
+    );
+    expect(attempt.lines[0].status).toBe('absent');
+    expect(attempt.lines[0].note).toBe('Already given in context');
+    // Extra duplicate `print(total)` at the end must also be Gray (`absent`), not Yellow
+    expect(attempt.lines[5].status).toBe('absent');
+  });
+
+  it('validates JavaScript behavioral equivalence (e.g. 5 + 10 vs 10 + 5)', () => {
+    const sumPuzzle = PUZZLES.find((p) => p.id === 'sum-and-print')!;
+    const swapped = evaluateCodeAttempt(
+      sumPuzzle,
+      'javascript',
+      'const sum = 5 + 10;\nconsole.log(sum);'
+    );
+    expect(swapped.isCorrect).toBe(true);
+  });
 });
