@@ -121,12 +121,13 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
             <strong className="text-[#F4F4F6]">numbered multi-line editor</strong>{' '}
             to satisfy the goal and expected output within{' '}
             <strong className="text-[#F4F4F6]">6 attempts</strong>. Extra
-            spaces and blank lines are ignored.
+            spaces and blank lines are ignored, and a new puzzle drops daily at{' '}
+            <strong className="text-[#F4F4F6]">00:00 UTC</strong>.
           </p>
 
           <div className="space-y-2 rounded-xl border border-[#27272F] bg-[#0F0F12] p-3.5">
             <h3 className="font-semibold text-[#F4F4F6]">
-              Line Gutter & Hint Bank Colors
+              Line Gutter &amp; Hint Bank Colors
             </h3>
             <ul className="space-y-1.5 pl-1">
               <li>
@@ -140,7 +141,52 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
               </li>
               <li>
                 <span className="font-mono text-[#9CA3AF]">⬜ Gray</span> — Not
-                part of the target solution.
+                part of the target solution (or already given in context).
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-[#27272F] bg-[#0F0F12] p-3.5">
+            <h3 className="font-semibold text-[#F4F4F6]">
+              Editor &amp; Smart Grading
+            </h3>
+            <ul className="space-y-1.5 pl-1">
+              <li>
+                <strong className="text-[#F4F4F6]">Language Lock:</strong> Pick
+                Python, JavaScript, C#, or C++ before your first guess — it
+                locks once you submit.
+              </li>
+              <li>
+                <strong className="text-[#F4F4F6]">Assist Modes:</strong>{' '}
+                Switch between <em>Inline + Gutter</em>, <em>Gutter Only</em>,
+                or <em>Minimal</em> highlights in the editor header.
+              </li>
+              <li>
+                <strong className="text-[#F4F4F6]">Flexible Syntax:</strong>{' '}
+                Consistent local variable renames (e.g.{' '}
+                <code className="font-mono text-[#F4F4F6]">i</code> vs{' '}
+                <code className="font-mono text-[#F4F4F6]">x</code>) and
+                equivalent forms (
+                <code className="font-mono text-[#F4F4F6]">cnt++</code> vs{' '}
+                <code className="font-mono text-[#F4F4F6]">cnt += 1</code>) are
+                accepted.
+              </li>
+              <li>
+                <strong className="text-[#F4F4F6]">
+                  Context &amp; Live Checks:
+                </strong>{' '}
+                Don&apos;t re-type lines from <em>Given Context</em>. Amber{' '}
+                <code className="font-mono text-amber-300">⚠</code> warnings
+                flag missing <code className="font-mono text-[#F4F4F6]">:</code>
+                , <code className="font-mono text-[#F4F4F6]">;</code>, or
+                unclosed brackets/quotes.
+              </li>
+              <li>
+                <strong className="text-[#F4F4F6]">Hint Bank &amp; Reveal:</strong>{' '}
+                Click tokens in the Language Hint Bank (filterable by{' '}
+                <em>Show All</em> / <em>Found</em> / <em>Hide</em>) to insert
+                them. Solving or finishing reveals the reference solution,
+                execution trace, and shareable grid.
               </li>
             </ul>
           </div>
