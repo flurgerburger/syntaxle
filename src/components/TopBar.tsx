@@ -1,4 +1,5 @@
-import { BarChart3, Calendar, HelpCircle, Terminal } from 'lucide-react';
+import { BarChart3, Calendar, HelpCircle } from 'lucide-react';
+import { SyntaxleLogo } from './SyntaxleLogo';
 
 interface TopBarProps {
   dailyNumber: number;
@@ -18,9 +19,7 @@ export function TopBar({
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
         {/* Brand */}
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E11D48]/40 bg-[#E11D48]/15 text-[#FB7185]">
-            <Terminal className="h-4 w-4" />
-          </div>
+          <SyntaxleLogo className="h-8 w-8 shrink-0" />
           <div className="flex items-baseline gap-2">
             <span className="text-base font-bold tracking-tight text-[#F4F4F6]">
               Syntaxle
