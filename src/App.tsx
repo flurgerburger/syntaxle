@@ -32,15 +32,24 @@ export function App() {
     goToNext,
   } = useSyntaxleState();
 
-  const [code, setCode] = useState(currentProgress.lastCode || '');
+  const activeKey = `${currentPuzzle.id}:${selectedLanguage}`;
+  const [draftsByKey, setDraftsByKey] = useState<Record<string, string>>({});
+  const code = draftsByKey[activeKey] ?? currentProgress.lastCode ?? '';
+  const setCode = useCallback(
+    (updater: string | ((prev: string) => string)) => {
+      setDraftsByKey((prev) => {
+        const current = prev[activeKey] ?? currentProgress.lastCode ?? '';
+        const nextVal =
+          typeof updater === 'function' ? updater(current) : updater;
+        return { ...prev, [activeKey]: nextVal };
+      });
+    },
+    [activeKey, currentProgress.lastCode]
+  );
+
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-
-  // Sync editor code when switching puzzle or language
-  useEffect(() => {
-    setCode(currentProgress.lastCode || '');
-  }, [currentPuzzle.id, selectedLanguage, currentProgress.lastCode]);
 
   const hintBank = useMemo(
     () => buildHintBank(currentPuzzle, selectedLanguage),
@@ -166,10 +175,15 @@ export function App() {
         </div>
 
         {/* Target Output / Objective Banner */}
-        <TargetBanner puzzle={currentPuzzle} language={selectedLanguage} />
+        <TargetBanner
+          key={`banner-${activeKey}`}
+          puzzle={currentPuzzle}
+          language={selectedLanguage}
+        />
 
         {/* Numbered Multi-Line Code Editor */}
         <CodeEditorBoard
+          key={`editor-${activeKey}`}
           puzzleId={currentPuzzle.id}
           language={selectedLanguage}
           code={code}
@@ -183,6 +197,7 @@ export function App() {
         {/* Language Hint Bank (while playing) */}
         {currentProgress.status === 'playing' && (
           <WordBank
+            key={`bank-${activeKey}`}
             hintBank={hintBank}
             tokenStatuses={tokenStatuses}
             onInsertToken={handleInsertToken}
@@ -191,6 +206,7 @@ export function App() {
 
         {/* Post-Round Reveal Card */}
         <CompletionCard
+          key={`complete-${activeKey}`}
           puzzle={currentPuzzle}
           language={selectedLanguage}
           progress={currentProgress}

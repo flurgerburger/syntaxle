@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Eraser, Send } from 'lucide-react';
 import { MAX_GUESSES } from '../engine/deduction';
 import { checkCodeSyntax } from '../engine/syntaxCheck';
-import type {
-  GuessAttempt,
-  Language,
-  RoundStatus,
-  TileStatus,
-  TokenEvaluation,
+import {
+  LANGUAGE_META,
+  type GuessAttempt,
+  type Language,
+  type RoundStatus,
+  type TileStatus,
+  type TokenEvaluation,
 } from '../types/puzzle';
 
 type HighlightAssistMode = 'full' | 'gutter' | 'minimal';
@@ -299,7 +300,7 @@ export function CodeEditorBoard({
               spellCheck={false}
               autoCapitalize="off"
               autoComplete="off"
-              placeholder={`Write your ${language} solution here...\nPress Ctrl+Enter (or Submit Attempt) to check.`}
+              placeholder={`Write your ${LANGUAGE_META[language].runtime} solution here...\nPress Ctrl+Enter (or Submit Attempt) to check.`}
               className="absolute inset-0 z-10 h-full w-full resize-none overflow-x-auto whitespace-pre bg-transparent px-3.5 py-3 font-mono text-[13.5px] leading-6 text-transparent caret-[#F4F4F6] placeholder-[#3A3A46] outline-none selection:bg-[#E11D48]/30"
             />
           </div>
