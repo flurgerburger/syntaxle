@@ -2,7 +2,7 @@
 
 A Wordle-style **daily code-reconstruction puzzle game** built with React, TypeScript, and Tailwind CSS. Write short, idiomatic code snippets in a numbered multi-line editor to match each day's goal and expected output within **6 attempts**.
 
-# play here : 
+# Play Here : 
 https://syntaxle.samuelcarillo123456.workers.dev/
 
 ## Features
