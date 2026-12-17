@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Eraser, Send } from 'lucide-react';
 import { MAX_GUESSES } from '../engine/deduction';
 import { checkCodeSyntax } from '../engine/syntaxCheck';
@@ -7,7 +7,10 @@ import type {
   Language,
   RoundStatus,
   TileStatus,
+  TokenEvaluation,
 } from '../types/puzzle';
+
+type HighlightAssistMode = 'full' | 'gutter' | 'minimal';
 
 interface CodeEditorBoardProps {
   puzzleId: string;
@@ -27,13 +30,55 @@ function gutterBadgeClass(status: TileStatus): string {
   if (status === 'present') {
     return 'bg-amber-500/25 border-amber-500/70 text-amber-300';
   }
-  return 'bg-[#16161B] border-[#27272F] text-[#9CA3AF]';
+  return 'bg-[#16161B] border-[#3A3A46] text-[#9CA3AF]';
 }
 
 function gutterEmoji(status: TileStatus): string {
   if (status === 'exact') return '🟩';
   if (status === 'present') return '🟨';
   return '⬜';
+}
+
+function inlineTokenClass(status: TileStatus): string {
+  if (status === 'exact') {
+    return 'rounded-[3px] bg-emerald-500/25 text-emerald-200';
+  }
+  if (status === 'present') {
+    return 'rounded-[3px] bg-amber-500/25 text-amber-200';
+  }
+  return 'rounded-[3px] bg-[#27272F]/70 text-[#9CA3AF]';
+}
+
+function renderInlineLine(
+  lineText: string,
+  tokenEvals: TokenEvaluation[]
+): React.ReactNode {
+  if (!lineText) return ' ';
+  const nodes: React.ReactNode[] = [];
+  let cursor = 0;
+
+  for (let i = 0; i < tokenEvals.length; i++) {
+    const { token, status } = tokenEvals[i];
+    const foundAt = lineText.indexOf(token, cursor);
+    if (foundAt === -1) continue;
+
+    if (foundAt > cursor) {
+      nodes.push(
+        <span key={`ws-${i}`}>{lineText.slice(cursor, foundAt)}</span>
+      );
+    }
+    nodes.push(
+      <span key={`tok-${i}`} className={inlineTokenClass(status)}>
+        {token}
+      </span>
+    );
+    cursor = foundAt + token.length;
+  }
+
+  if (cursor < lineText.length) {
+    nodes.push(<span key="tail">{lineText.slice(cursor)}</span>);
+  }
+  return nodes.length > 0 ? nodes : lineText;
 }
 
 export function CodeEditorBoard({
@@ -47,6 +92,8 @@ export function CodeEditorBoard({
   onSubmit,
 }: CodeEditorBoardProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const backdropRef = useRef<HTMLPreElement>(null);
+  const [assistMode, setAssistMode] = useState<HighlightAssistMode>('full');
 
   useEffect(() => {
     if (status === 'playing') {
@@ -59,9 +106,18 @@ export function CodeEditorBoard({
   const lastAttempt = guesses[guesses.length - 1];
 
   const liveSyntaxErrors = useMemo(
-    () => (code.trim() ? checkCodeSyntax(code, language) : new Map<number, string>()),
+    () =>
+      code.trim() ? checkCodeSyntax(code, language) : new Map<number, string>(),
     [code, language]
   );
+
+  const redundantNoteLine = lastAttempt?.lines.find((l) => l.note);
+
+  const handleScroll = () => {
+    if (textareaRef.current && backdropRef.current) {
+      backdropRef.current.scrollLeft = textareaRef.current.scrollLeft;
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -85,11 +141,14 @@ export function CodeEditorBoard({
     }
   };
 
+  const showGutter = assistMode !== 'minimal';
+  const showInline = assistMode === 'full';
+
   return (
     <section className="space-y-3 rounded-xl border border-[#27272F] bg-[#16161B] p-4">
       {/* Editor Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-[#F4F4F6]">
             Multi-Line Code Editor
           </span>
@@ -98,39 +157,68 @@ export function CodeEditorBoard({
           </span>
         </div>
 
-        {status === 'playing' && (
-          <div className="flex items-center gap-2">
-            {code.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Highlight Assist Toggle */}
+          <div
+            title="Highlight Assist Mode"
+            className="flex items-center rounded-lg border border-[#27272F] bg-[#0F0F12] p-0.5 text-[11px]"
+          >
+            {(
+              [
+                ['full', 'Inline + Gutter'],
+                ['gutter', 'Gutter Only'],
+                ['minimal', 'Minimal'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setAssistMode(mode)}
+                className={`rounded-md px-2 py-1 font-medium transition ${
+                  assistMode === mode
+                    ? 'bg-[#27272F] text-[#F4F4F6]'
+                    : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {status === 'playing' && (
+            <>
+              {code.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClear();
+                    textareaRef.current?.focus();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#27272F] bg-[#0F0F12] px-2.5 py-1.5 text-xs font-medium text-[#9CA3AF] transition hover:border-[#3A3A46] hover:text-[#F4F4F6]"
+                >
+                  <Eraser className="h-3.5 w-3.5" />
+                  <span>Clear</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  onClear();
-                  textareaRef.current?.focus();
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#27272F] bg-[#0F0F12] px-2.5 py-1.5 text-xs font-medium text-[#9CA3AF] transition hover:border-[#3A3A46] hover:text-[#F4F4F6]"
+                onClick={onSubmit}
+                disabled={!code.trim()}
+                title="Submit Attempt (Ctrl+Enter)"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#E11D48] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Eraser className="h-3.5 w-3.5" />
-                <span>Clear</span>
+                <span>Submit Attempt</span>
+                <Send className="h-3.5 w-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onSubmit}
-              disabled={!code.trim()}
-              title="Submit Attempt (Ctrl+Enter)"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E11D48] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <span>Submit Attempt</span>
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Numbered Multi-Line Editor with Gutter Feedback */}
+      {/* Numbered Multi-Line Editor with Gutter + Inline Highlights */}
       <div className="overflow-hidden rounded-lg border border-[#27272F] bg-[#0F0F12]">
         <div className="flex">
-          {/* Left Gutter: Line Numbers + Wordle Status + Syntax Warning */}
+          {/* Left Gutter */}
           <div className="flex shrink-0 select-none flex-col border-r border-[#27272F] bg-[#0B0B0D]/70 py-3 pl-2.5 pr-2 font-mono text-xs leading-6">
             {Array.from({ length: displayLineCount }, (_, idx) => {
               const lineNum = idx + 1;
@@ -147,14 +235,15 @@ export function CodeEditorBoard({
                     <span title={liveErr} className="text-amber-400">
                       <AlertTriangle className="h-3 w-3" />
                     </span>
-                  ) : feedbackLine && hasText ? (
+                  ) : showGutter && feedbackLine && hasText ? (
                     <span
                       title={
-                        feedbackLine.status === 'exact'
+                        feedbackLine.note ??
+                        (feedbackLine.status === 'exact'
                           ? 'Line matches target logic'
                           : feedbackLine.status === 'present'
-                            ? 'Contains target tokens (check order/syntax)'
-                            : 'Not part of target logic'
+                            ? 'Contains needed tokens (check order/syntax)'
+                            : 'Not needed in target solution')
                       }
                       className={`inline-block h-3 w-3 rounded-[3px] border ${gutterBadgeClass(
                         feedbackLine.status
@@ -175,23 +264,47 @@ export function CodeEditorBoard({
             })}
           </div>
 
-          {/* Code Textarea */}
-          <textarea
-            ref={textareaRef}
-            value={code}
-            onChange={(e) => onChangeCode(e.target.value)}
-            onKeyDown={handleKeyDown}
-            readOnly={status !== 'playing'}
-            rows={displayLineCount}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoComplete="off"
-            placeholder={`Write your ${language} solution here...\nPress Ctrl+Enter (or Submit Attempt) to check.`}
-            className="w-full resize-none bg-transparent px-3.5 py-3 font-mono text-[13.5px] leading-6 text-[#F4F4F6] placeholder-[#3A3A46] outline-none"
-          />
+          {/* Synchronized Inline Highlight Backdrop + Transparent Textarea */}
+          <div className="relative flex-1 overflow-hidden">
+            <pre
+              ref={backdropRef}
+              aria-hidden="true"
+              className="pointer-events-none m-0 select-none overflow-hidden whitespace-pre px-3.5 py-3 font-mono text-[13.5px] leading-6 text-[#F4F4F6]"
+            >
+              {Array.from({ length: displayLineCount }, (_, idx) => {
+                const lineText = lines[idx] ?? '';
+                const fb = lastAttempt?.lines[idx];
+                const isUnchangedFromLast =
+                  showInline && fb && fb.text === lineText && lineText.trim().length > 0;
+
+                return (
+                  <div key={idx} className="h-6">
+                    {isUnchangedFromLast
+                      ? renderInlineLine(lineText, fb.tokens)
+                      : lineText || ' '}
+                  </div>
+                );
+              })}
+            </pre>
+
+            <textarea
+              ref={textareaRef}
+              value={code}
+              onChange={(e) => onChangeCode(e.target.value)}
+              onScroll={handleScroll}
+              onKeyDown={handleKeyDown}
+              readOnly={status !== 'playing'}
+              rows={displayLineCount}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoComplete="off"
+              placeholder={`Write your ${language} solution here...\nPress Ctrl+Enter (or Submit Attempt) to check.`}
+              className="absolute inset-0 z-10 h-full w-full resize-none overflow-x-auto whitespace-pre bg-transparent px-3.5 py-3 font-mono text-[13.5px] leading-6 text-transparent caret-[#F4F4F6] placeholder-[#3A3A46] outline-none selection:bg-[#E11D48]/30"
+            />
+          </div>
         </div>
 
-        {/* Live Syntax Status Bar */}
+        {/* Live Syntax & Context Status Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#27272F] bg-[#0B0B0D]/60 px-3 py-1.5 text-[11px]">
           {liveSyntaxErrors.size > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-amber-300">
@@ -200,6 +313,10 @@ export function CodeEditorBoard({
                 Line {Array.from(liveSyntaxErrors.keys())[0]}:{' '}
                 {Array.from(liveSyntaxErrors.values())[0]}
               </span>
+            </span>
+          ) : redundantNoteLine ? (
+            <span className="text-[#9CA3AF]">
+              Line {redundantNoteLine.lineNumber}: {redundantNoteLine.note} (marked ⬜)
             </span>
           ) : code.trim() ? (
             <span className="inline-flex items-center gap-1.5 text-emerald-400">
