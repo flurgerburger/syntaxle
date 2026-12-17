@@ -1,11 +1,11 @@
 import {
   LANGUAGE_META,
   type BankTokenStatus,
+  type DailyProgress,
   type GuessAttempt,
   type Language,
   type LineFeedback,
   type Puzzle,
-  type PuzzleProgress,
   type TileStatus,
   type TokenEvaluation,
 } from '../types/puzzle';
@@ -292,9 +292,9 @@ function statusToEmoji(status: TileStatus): string {
 }
 
 export function generateShareText(
-  puzzle: Puzzle,
+  dailyNumber: number,
   language: Language,
-  progress: PuzzleProgress,
+  progress: DailyProgress,
   maxGuesses = MAX_GUESSES
 ): string {
   if (progress.status === 'playing') {
@@ -307,7 +307,7 @@ export function generateShareText(
       ? `${progress.guesses.length}/${maxGuesses}`
       : `X/${maxGuesses}`;
 
-  const header = `Syntaxle #${puzzle.number} (${langLabel} · ${puzzle.difficulty}) — ${score}`;
+  const header = `Syntaxle #${dailyNumber} (${langLabel}) — ${score}`;
   const rows = progress.guesses.map((attempt) => {
     const nonEmpty = attempt.lines.filter((l) => l.text.trim().length > 0);
     return nonEmpty.map((l) => statusToEmoji(l.status)).join('');

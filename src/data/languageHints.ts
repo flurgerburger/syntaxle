@@ -1,5 +1,5 @@
 import { tokenizeCodeInput } from '../engine/tokenizer';
-import type { Difficulty, Language, Puzzle, TokenCategory, WordBankToken } from '../types/puzzle';
+import type { Language, Puzzle, TokenCategory, WordBankToken } from '../types/puzzle';
 
 const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
   python: [
@@ -289,11 +289,7 @@ const LANGUAGE_HINT_POOLS: Record<Language, WordBankToken[]> = {
   ],
 };
 
-const TARGET_BANK_SIZE: Record<Difficulty, number> = {
-  Easy: 34,
-  Medium: 42,
-  Hard: 50,
-};
+const TARGET_BANK_SIZE = 44;
 
 function inferCategory(token: string): TokenCategory {
   if (/^[()[\]{};:,.]$/.test(token)) return 'delimiters';
@@ -331,9 +327,8 @@ export function buildHintBank(puzzle: Puzzle, language: Language): WordBankToken
     }
   }
 
-  const targetSize = TARGET_BANK_SIZE[puzzle.difficulty];
   for (const tok of pool) {
-    if (result.length >= targetSize) break;
+    if (result.length >= TARGET_BANK_SIZE) break;
     if (!seen.has(tok.text)) {
       seen.add(tok.text);
       result.push(tok);

@@ -1,7 +1,5 @@
 export type Language = 'python' | 'javascript' | 'cpp' | 'csharp';
 
-export type Difficulty = 'Easy' | 'Medium' | 'Hard';
-
 export type TokenCategory =
   | 'keywords'
   | 'identifiers'
@@ -73,7 +71,6 @@ export interface Puzzle {
   id: string;
   number: number;
   title: string;
-  difficulty: Difficulty;
   goal: string;
   expectedOutput: string;
   constraint?: string;
@@ -108,8 +105,11 @@ export interface GuessAttempt {
 
 export type RoundStatus = 'playing' | 'won' | 'lost';
 
-export interface PuzzleProgress {
-  key: string; // `${puzzleId}:${language}`
+export interface DailyProgress {
+  dateKey: string; // YYYY-MM-DD (UTC)
+  dailyNumber: number;
+  puzzleId: string;
+  language: Language;
   guesses: GuessAttempt[];
   lastCode: string;
   status: RoundStatus;
@@ -121,5 +121,6 @@ export interface PlayerStats {
   won: number;
   currentStreak: number;
   maxStreak: number;
+  lastCompletedDate?: string;
   guessDistribution: Record<number, number>;
 }
