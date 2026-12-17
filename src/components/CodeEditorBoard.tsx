@@ -51,9 +51,10 @@ function inlineTokenClass(status: TileStatus): string {
 
 function renderInlineLine(
   lineText: string,
-  tokenEvals: TokenEvaluation[]
+  tokenEvals?: TokenEvaluation[]
 ): React.ReactNode {
   if (!lineText) return ' ';
+  if (!tokenEvals || tokenEvals.length === 0) return lineText;
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
 

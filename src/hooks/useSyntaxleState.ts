@@ -8,7 +8,7 @@ import type {
   PuzzleProgress,
 } from '../types/puzzle';
 
-const STORAGE_KEY_PROGRESS = 'syntaxle_ml_progress_v1';
+const STORAGE_KEY_PROGRESS = 'syntaxle_ml_progress_v2';
 const STORAGE_KEY_STATS = 'syntaxle_ml_stats_v1';
 const STORAGE_KEY_CURRENT = 'syntaxle_ml_current_v1';
 const STORAGE_KEY_LANG = 'syntaxle_ml_lang_v1';
