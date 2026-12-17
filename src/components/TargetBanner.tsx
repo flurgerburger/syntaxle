@@ -6,12 +6,6 @@ interface TargetBannerProps {
   language: Language;
 }
 
-const DIFFICULTY_BADGE: Record<Puzzle['difficulty'], string> = {
-  Easy: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
-  Medium: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
-  Hard: 'border-[#E11D48]/40 bg-[#E11D48]/15 text-rose-300',
-};
-
 export function TargetBanner({ puzzle, language }: TargetBannerProps) {
   const langMeta = LANGUAGE_META[language];
   const variant = puzzle.variants[language];
@@ -27,11 +21,6 @@ export function TargetBanner({ puzzle, language }: TargetBannerProps) {
             <span className={`h-1.5 w-1.5 rounded-full ${langMeta.dotClass}`} />
             {langMeta.runtime}
           </span>
-          <span
-            className={`rounded-md border px-2 py-0.5 text-xs font-medium ${DIFFICULTY_BADGE[puzzle.difficulty]}`}
-          >
-            {puzzle.difficulty}
-          </span>
           {puzzle.constraint && (
             <span className="inline-flex items-center gap-1 rounded-md border border-[#3A3A46] bg-[#16161B] px-2 py-0.5 text-[11px] font-medium text-[#9CA3AF]">
               <ShieldAlert className="h-3 w-3 text-[#FB7185]" />
@@ -46,7 +35,7 @@ export function TargetBanner({ puzzle, language }: TargetBannerProps) {
         </span>
       </div>
 
-      {/* Goal, Context & Expected Output */}
+      {/* Goal, Context, API Convention & Expected Output */}
       <div className="space-y-3 p-4">
         <div className="flex items-start gap-2.5">
           <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]" />

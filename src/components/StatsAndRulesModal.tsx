@@ -150,7 +150,7 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
             <div className="grid grid-cols-2 gap-2 text-[11px]">
               <Shortcut keys="Ctrl + Enter" desc="Submit attempt" />
               <Shortcut keys="Tab" desc="Indent 2 spaces" />
-              <Shortcut keys="← / →" desc="Prev / Next puzzle" />
+              <Shortcut keys="?" desc="Toggle help" />
               <Shortcut keys="Esc" desc="Close modals" />
             </div>
           </div>

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PUZZLES } from '../data/puzzles';
+import {
+  getDailyPuzzleInfo,
+  getMsUntilNextUtcMidnight,
+  getUtcDateKey,
+} from '../engine/daily';
 import { evaluateCodeAttempt, MAX_GUESSES } from '../engine/deduction';
-import type {
-  Language,
-  PlayerStats,
-  Puzzle,
-  PuzzleProgress,
-} from '../types/puzzle';
+import type { DailyProgress, Language, PlayerStats } from '../types/puzzle';
 
-const STORAGE_KEY_PROGRESS = 'syntaxle_ml_progress_v2';
-const STORAGE_KEY_STATS = 'syntaxle_ml_stats_v1';
-const STORAGE_KEY_CURRENT = 'syntaxle_ml_current_v1';
-const STORAGE_KEY_LANG = 'syntaxle_ml_lang_v1';
+const STORAGE_KEY_STATS = 'syntaxle_daily_stats_v1';
+const STORAGE_KEY_LANG = 'syntaxle_daily_lang_v1';
+
+function dailyStorageKey(dateKey: string): string {
+  return `syntaxle-${dateKey}`;
+}
 
 const DEFAULT_STATS: PlayerStats = {
   played: 0,
@@ -31,11 +33,8 @@ function safeReadStorage<T>(key: string, fallback: T): T {
   }
 }
 
-export function getProgressKey(puzzleId: string, language: Language): string {
-  return `${puzzleId}:${language}`;
-}
-
 export function useSyntaxleState() {
+  const [now, setNow] = useState<Date>(() => new Date());
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(() => {
     const saved = safeReadStorage<Language>(STORAGE_KEY_LANG, 'python');
     return ['python', 'javascript', 'csharp', 'cpp'].includes(saved)
@@ -43,18 +42,61 @@ export function useSyntaxleState() {
       : 'python';
   });
 
-  const [currentPuzzleId, setCurrentPuzzleId] = useState<string>(() => {
-    const saved = safeReadStorage<string>(STORAGE_KEY_CURRENT, PUZZLES[0].id);
-    return PUZZLES.some((p) => p.id === saved) ? saved : PUZZLES[0].id;
-  });
+  const dailyInfo = getDailyPuzzleInfo(PUZZLES, now);
+  const { dateKey, dailyNumber, puzzle: currentPuzzle } = dailyInfo;
 
-  const [progressByKey, setProgressByKey] = useState<Record<string, PuzzleProgress>>(
-    () => safeReadStorage<Record<string, PuzzleProgress>>(STORAGE_KEY_PROGRESS, {})
-  );
+  const [dailyProgress, setDailyProgress] = useState<DailyProgress>(() => {
+    const saved = safeReadStorage<DailyProgress | null>(
+      dailyStorageKey(dateKey),
+      null
+    );
+    if (saved && saved.dateKey === dateKey) {
+      return saved;
+    }
+    return {
+      dateKey,
+      dailyNumber,
+      puzzleId: currentPuzzle.id,
+      language: selectedLanguage,
+      guesses: [],
+      lastCode: '',
+      status: 'playing',
+    };
+  });
 
   const [stats, setStats] = useState<PlayerStats>(() =>
     safeReadStorage<PlayerStats>(STORAGE_KEY_STATS, DEFAULT_STATS)
   );
+
+  // Tick every second for UTC midnight rollover and countdown timer
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const currentNow = new Date();
+      setNow(currentNow);
+      const nextKey = getUtcDateKey(currentNow);
+      if (nextKey !== dailyProgress.dateKey) {
+        const nextInfo = getDailyPuzzleInfo(PUZZLES, currentNow);
+        const saved = safeReadStorage<DailyProgress | null>(
+          dailyStorageKey(nextInfo.dateKey),
+          null
+        );
+        setDailyProgress(
+          saved && saved.dateKey === nextInfo.dateKey
+            ? saved
+            : {
+                dateKey: nextInfo.dateKey,
+                dailyNumber: nextInfo.dailyNumber,
+                puzzleId: nextInfo.puzzle.id,
+                language: selectedLanguage,
+                guesses: [],
+                lastCode: '',
+                status: 'playing',
+              }
+        );
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [dailyProgress.dateKey, selectedLanguage]);
 
   useEffect(() => {
     try {
@@ -66,19 +108,14 @@ export function useSyntaxleState() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY_CURRENT, JSON.stringify(currentPuzzleId));
+      localStorage.setItem(
+        dailyStorageKey(dailyProgress.dateKey),
+        JSON.stringify(dailyProgress)
+      );
     } catch {
       // ignore
     }
-  }, [currentPuzzleId]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_PROGRESS, JSON.stringify(progressByKey));
-    } catch {
-      // ignore
-    }
-  }, [progressByKey]);
+  }, [dailyProgress]);
 
   useEffect(() => {
     try {
@@ -88,44 +125,38 @@ export function useSyntaxleState() {
     }
   }, [stats]);
 
-  const currentPuzzle: Puzzle =
-    PUZZLES.find((p) => p.id === currentPuzzleId) ?? PUZZLES[0];
+  const activeLanguage: Language =
+    dailyProgress.guesses.length > 0 ? dailyProgress.language : selectedLanguage;
 
-  const progressKey = getProgressKey(currentPuzzle.id, selectedLanguage);
-  const currentProgress: PuzzleProgress = progressByKey[progressKey] ?? {
-    key: progressKey,
-    guesses: [],
-    lastCode: '',
-    status: 'playing',
-  };
+  const changeLanguage = useCallback(
+    (lang: Language) => {
+      if (dailyProgress.guesses.length > 0) return;
+      setSelectedLanguage(lang);
+      setDailyProgress((prev) => ({ ...prev, language: lang }));
+    },
+    [dailyProgress.guesses.length]
+  );
 
   const submitAttempt = useCallback(
     (playerCode: string) => {
-      if (currentProgress.status !== 'playing') return;
-      if (!playerCode.trim()) return;
+      if (dailyProgress.status !== 'playing' || !playerCode.trim()) return;
 
       const evaluated = evaluateCodeAttempt(
         currentPuzzle,
-        selectedLanguage,
+        activeLanguage,
         playerCode
       );
 
-      setProgressByKey((prev) => {
-        const existing = prev[progressKey] ?? {
-          key: progressKey,
-          guesses: [],
-          lastCode: '',
-          status: 'playing' as const,
-        };
-        if (existing.status !== 'playing') return prev;
-
-        const nextGuesses = [...existing.guesses, evaluated];
+      setDailyProgress((prev) => {
+        if (prev.status !== 'playing') return prev;
+        const nextGuesses = [...prev.guesses, evaluated];
         const won = evaluated.isCorrect;
         const lost = !won && nextGuesses.length >= MAX_GUESSES;
         const nextStatus = won ? 'won' : lost ? 'lost' : 'playing';
 
         if (nextStatus !== 'playing') {
           setStats((s) => {
+            if (s.lastCompletedDate === prev.dateKey) return s;
             const nextStreak = won ? s.currentStreak + 1 : 0;
             const nextDist = { ...s.guessDistribution };
             if (won) {
@@ -137,6 +168,7 @@ export function useSyntaxleState() {
               won: s.won + (won ? 1 : 0),
               currentStreak: nextStreak,
               maxStreak: Math.max(s.maxStreak, nextStreak),
+              lastCompletedDate: prev.dateKey,
               guessDistribution: nextDist,
             };
           });
@@ -144,58 +176,28 @@ export function useSyntaxleState() {
 
         return {
           ...prev,
-          [progressKey]: {
-            key: progressKey,
-            guesses: nextGuesses,
-            lastCode: playerCode,
-            status: nextStatus,
-            completedAt:
-              nextStatus !== 'playing' ? new Date().toISOString() : undefined,
-          },
+          language: activeLanguage,
+          guesses: nextGuesses,
+          lastCode: playerCode,
+          status: nextStatus,
+          completedAt:
+            nextStatus !== 'playing' ? new Date().toISOString() : undefined,
         };
       });
     },
-    [currentProgress.status, currentPuzzle, progressKey, selectedLanguage]
+    [activeLanguage, currentPuzzle, dailyProgress.status]
   );
 
-  const resetPuzzle = useCallback((puzzleId: string, lang: Language) => {
-    const key = getProgressKey(puzzleId, lang);
-    setProgressByKey((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  }, []);
-
-  const selectPuzzle = useCallback((puzzleId: string) => {
-    if (PUZZLES.some((p) => p.id === puzzleId)) {
-      setCurrentPuzzleId(puzzleId);
-    }
-  }, []);
-
-  const currentIndex = PUZZLES.findIndex((p) => p.id === currentPuzzle.id);
-  const goToPrev = useCallback(() => {
-    const prevIdx = (currentIndex - 1 + PUZZLES.length) % PUZZLES.length;
-    setCurrentPuzzleId(PUZZLES[prevIdx].id);
-  }, [currentIndex]);
-
-  const goToNext = useCallback(() => {
-    const nextIdx = (currentIndex + 1) % PUZZLES.length;
-    setCurrentPuzzleId(PUZZLES[nextIdx].id);
-  }, [currentIndex]);
-
   return {
-    puzzles: PUZZLES,
-    selectedLanguage,
-    setSelectedLanguage,
+    dateKey,
+    dailyNumber,
     currentPuzzle,
-    currentProgress,
-    progressByKey,
+    dailyProgress,
+    activeLanguage,
+    isLanguageLocked: dailyProgress.guesses.length > 0,
+    changeLanguage,
     stats,
     submitAttempt,
-    resetPuzzle,
-    selectPuzzle,
-    goToPrev,
-    goToNext,
+    msUntilNextMidnight: getMsUntilNextUtcMidnight(now),
   };
 }

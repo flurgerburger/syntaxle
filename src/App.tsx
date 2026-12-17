@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArchiveModal } from './components/ArchiveModal';
+import { Lock } from 'lucide-react';
 import { CodeEditorBoard } from './components/CodeEditorBoard';
 import { CompletionCard } from './components/CompletionCard';
 import { HelpModal, StatsModal } from './components/StatsAndRulesModal';
@@ -10,75 +10,66 @@ import { buildHintBank } from './data/languageHints';
 import { computeWordBankStatuses } from './engine/deduction';
 import { appendTokenToCode } from './engine/tokenizer';
 import { useSyntaxleState } from './hooks/useSyntaxleState';
-import {
-  LANGUAGE_META,
-  type Difficulty,
-  type Language,
-} from './types/puzzle';
+import { LANGUAGE_META, type Language } from './types/puzzle';
 
 export function App() {
   const {
-    puzzles,
-    selectedLanguage,
-    setSelectedLanguage,
+    dateKey,
+    dailyNumber,
     currentPuzzle,
-    currentProgress,
-    progressByKey,
+    dailyProgress,
+    activeLanguage,
+    isLanguageLocked,
+    changeLanguage,
     stats,
     submitAttempt,
-    resetPuzzle,
-    selectPuzzle,
-    goToPrev,
-    goToNext,
+    msUntilNextMidnight,
   } = useSyntaxleState();
 
-  const activeKey = `${currentPuzzle.id}:${selectedLanguage}`;
+  const activeKey = `${dateKey}:${activeLanguage}`;
   const [draftsByKey, setDraftsByKey] = useState<Record<string, string>>({});
-  const code = draftsByKey[activeKey] ?? currentProgress.lastCode ?? '';
+  const code = draftsByKey[activeKey] ?? dailyProgress.lastCode ?? '';
   const setCode = useCallback(
     (updater: string | ((prev: string) => string)) => {
       setDraftsByKey((prev) => {
-        const current = prev[activeKey] ?? currentProgress.lastCode ?? '';
+        const current = prev[activeKey] ?? dailyProgress.lastCode ?? '';
         const nextVal =
           typeof updater === 'function' ? updater(current) : updater;
         return { ...prev, [activeKey]: nextVal };
       });
     },
-    [activeKey, currentProgress.lastCode]
+    [activeKey, dailyProgress.lastCode]
   );
 
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
   const hintBank = useMemo(
-    () => buildHintBank(currentPuzzle, selectedLanguage),
-    [currentPuzzle, selectedLanguage]
+    () => buildHintBank(currentPuzzle, activeLanguage),
+    [currentPuzzle, activeLanguage]
   );
 
   const tokenStatuses = useMemo(
-    () => computeWordBankStatuses(currentProgress.guesses),
-    [currentProgress.guesses]
+    () => computeWordBankStatuses(dailyProgress.guesses),
+    [dailyProgress.guesses]
   );
 
   const handleInsertToken = useCallback(
     (token: string) => {
-      if (currentProgress.status !== 'playing') return;
+      if (dailyProgress.status !== 'playing') return;
       setCode((prev) => appendTokenToCode(prev, token));
     },
-    [currentProgress.status]
+    [dailyProgress.status, setCode]
   );
 
   const handleSubmit = useCallback(() => {
-    if (currentProgress.status !== 'playing' || !code.trim()) return;
+    if (dailyProgress.status !== 'playing' || !code.trim()) return;
     submitAttempt(code);
-  }, [code, currentProgress.status, submitAttempt]);
+  }, [code, dailyProgress.status, submitAttempt]);
 
-  // Global keyboard shortcuts (when not typing in textarea)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setArchiveOpen(false);
         setStatsOpen(false);
         setHelpOpen(false);
         return;
@@ -86,84 +77,57 @@ export function App() {
 
       const tag = (e.target as HTMLElement | null)?.tagName;
       const isTyping = tag === 'INPUT' || tag === 'TEXTAREA';
-      if (isTyping || archiveOpen || statsOpen || helpOpen) return;
+      if (isTyping || statsOpen || helpOpen) return;
 
       if (e.key === '?') {
         e.preventDefault();
         setHelpOpen(true);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        goToPrev();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        goToNext();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [archiveOpen, goToNext, goToPrev, helpOpen, statsOpen]);
-
-  const jumpToDifficulty = (diff: Difficulty) => {
-    if (currentPuzzle.difficulty === diff) return;
-    const match = puzzles.find((p) => p.difficulty === diff);
-    if (match) selectPuzzle(match.id);
-  };
+  }, [helpOpen, statsOpen]);
 
   return (
     <div className="min-h-screen bg-[#0B0B0D] text-[#F4F4F6]">
       <TopBar
-        puzzle={currentPuzzle}
-        onPrev={goToPrev}
-        onNext={goToNext}
-        onOpenArchive={() => setArchiveOpen(true)}
+        dailyNumber={dailyNumber}
+        dateKey={dateKey}
         onOpenStats={() => setStatsOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
-        onReset={() => {
-          resetPuzzle(currentPuzzle.id, selectedLanguage);
-          setCode('');
-        }}
-        canReset={currentProgress.guesses.length > 0}
       />
 
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-        {/* Title + Difficulty & Persistent Language Selector */}
+        {/* Title + Persistent Language Selector */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-lg font-bold tracking-tight text-[#F4F4F6]">
-            #{currentPuzzle.number} · {currentPuzzle.title}
+            #{dailyNumber} · {currentPuzzle.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Difficulty Switcher */}
-            <div className="flex rounded-lg border border-[#27272F] bg-[#16161B] p-0.5 text-xs">
-              {(['Easy', 'Medium', 'Hard'] as const).map((diff) => (
-                <button
-                  key={diff}
-                  type="button"
-                  onClick={() => jumpToDifficulty(diff)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition ${
-                    currentPuzzle.difficulty === diff
-                      ? 'bg-[#E11D48] text-white'
-                      : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
-                  }`}
-                >
-                  {diff}
-                </button>
-              ))}
-            </div>
-
-            {/* Persistent Language Selector */}
+          <div className="flex items-center gap-2">
+            {isLanguageLocked && (
+              <span
+                title="Language is locked once today's round has started"
+                className="inline-flex items-center gap-1 text-[11px] text-[#9CA3AF]"
+              >
+                <Lock className="h-3 w-3" />
+              </span>
+            )}
             <div className="flex rounded-lg border border-[#27272F] bg-[#16161B] p-0.5 text-xs">
               {(['python', 'javascript', 'csharp', 'cpp'] as const).map(
                 (lang: Language) => (
                   <button
                     key={lang}
                     type="button"
-                    onClick={() => setSelectedLanguage(lang)}
+                    disabled={isLanguageLocked && activeLanguage !== lang}
+                    onClick={() => changeLanguage(lang)}
                     className={`rounded-md px-2.5 py-1 font-medium transition ${
-                      selectedLanguage === lang
+                      activeLanguage === lang
                         ? 'bg-[#E11D48] text-white'
-                        : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
+                        : isLanguageLocked
+                          ? 'cursor-not-allowed text-[#3A3A46]'
+                          : 'text-[#9CA3AF] hover:text-[#F4F4F6]'
                     }`}
                   >
                     {LANGUAGE_META[lang].label}
@@ -178,24 +142,24 @@ export function App() {
         <TargetBanner
           key={`banner-${activeKey}`}
           puzzle={currentPuzzle}
-          language={selectedLanguage}
+          language={activeLanguage}
         />
 
         {/* Numbered Multi-Line Code Editor */}
         <CodeEditorBoard
           key={`editor-${activeKey}`}
           puzzleId={currentPuzzle.id}
-          language={selectedLanguage}
+          language={activeLanguage}
           code={code}
-          guesses={currentProgress.guesses}
-          status={currentProgress.status}
+          guesses={dailyProgress.guesses}
+          status={dailyProgress.status}
           onChangeCode={setCode}
           onClear={() => setCode('')}
           onSubmit={handleSubmit}
         />
 
         {/* Language Hint Bank (while playing) */}
-        {currentProgress.status === 'playing' && (
+        {dailyProgress.status === 'playing' && (
           <WordBank
             key={`bank-${activeKey}`}
             hintBank={hintBank}
@@ -204,25 +168,16 @@ export function App() {
           />
         )}
 
-        {/* Post-Round Reveal Card */}
+        {/* Post-Round Reveal Card + Countdown */}
         <CompletionCard
           key={`complete-${activeKey}`}
+          dailyNumber={dailyNumber}
           puzzle={currentPuzzle}
-          language={selectedLanguage}
-          progress={currentProgress}
-          onNextPuzzle={goToNext}
+          language={activeLanguage}
+          progress={dailyProgress}
+          msUntilNextMidnight={msUntilNextMidnight}
         />
       </main>
-
-      <ArchiveModal
-        isOpen={archiveOpen}
-        onClose={() => setArchiveOpen(false)}
-        puzzles={puzzles}
-        selectedLanguage={selectedLanguage}
-        currentPuzzleId={currentPuzzle.id}
-        progressByKey={progressByKey}
-        onSelectPuzzle={selectPuzzle}
-      />
 
       <StatsModal
         isOpen={statsOpen}

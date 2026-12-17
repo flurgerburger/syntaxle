@@ -1,21 +1,24 @@
 import { useState } from 'react';
-import { ArrowRight, Check, Code2, Copy, ListTree, Trophy, XCircle } from 'lucide-react';
+import { Check, Clock, Code2, Copy, ListTree, Trophy, XCircle } from 'lucide-react';
+import { formatCountdown } from '../engine/daily';
 import { generateShareText, MAX_GUESSES } from '../engine/deduction';
 import { highlightLine, TOKEN_CLASSES } from '../engine/syntaxHighlight';
-import { LANGUAGE_META, type Language, type Puzzle, type PuzzleProgress } from '../types/puzzle';
+import { LANGUAGE_META, type DailyProgress, type Language, type Puzzle } from '../types/puzzle';
 
 interface CompletionCardProps {
+  dailyNumber: number;
   puzzle: Puzzle;
   language: Language;
-  progress: PuzzleProgress;
-  onNextPuzzle: () => void;
+  progress: DailyProgress;
+  msUntilNextMidnight: number;
 }
 
 export function CompletionCard({
+  dailyNumber,
   puzzle,
   language,
   progress,
-  onNextPuzzle,
+  msUntilNextMidnight,
 }: CompletionCardProps) {
   const [copied, setCopied] = useState(false);
 
@@ -24,7 +27,7 @@ export function CompletionCard({
   const won = progress.status === 'won';
   const variant = puzzle.variants[language];
   const langMeta = LANGUAGE_META[language];
-  const shareText = generateShareText(puzzle, language, progress, MAX_GUESSES);
+  const shareText = generateShareText(dailyNumber, language, progress, MAX_GUESSES);
 
   const handleCopy = async () => {
     try {
@@ -57,8 +60,21 @@ export function CompletionCard({
                 : 'Out of attempts'}
             </h2>
             <p className="text-xs text-[#9CA3AF]">
-              {puzzle.title} · {langMeta.runtime} ({puzzle.difficulty})
+              Daily #{dailyNumber} · {puzzle.title} ({langMeta.runtime})
             </p>
+          </div>
+        </div>
+
+        {/* Live Countdown to Next UTC Midnight */}
+        <div className="flex items-center gap-2 rounded-lg border border-[#27272F] bg-[#0F0F12] px-3 py-1.5">
+          <Clock className="h-3.5 w-3.5 text-[#FB7185]" />
+          <div className="text-right">
+            <div className="text-[10px] uppercase tracking-wider text-[#9CA3AF]">
+              Next Puzzle (UTC)
+            </div>
+            <div className="font-mono text-xs font-semibold text-[#F4F4F6]">
+              {formatCountdown(msUntilNextMidnight)}
+            </div>
           </div>
         </div>
       </div>
@@ -111,40 +127,29 @@ export function CompletionCard({
         </ol>
       </div>
 
-      {/* Anti-Spoiler Share Box & Next Puzzle */}
+      {/* Anti-Spoiler Share Box */}
       <div className="flex flex-col gap-3 border-t border-[#27272F] pt-4 sm:flex-row sm:items-center sm:justify-between">
         <pre className="overflow-x-auto rounded-lg border border-[#27272F] bg-[#0F0F12] px-3 py-2 font-mono text-xs leading-5 text-[#F4F4F6]">
           {shareText}
         </pre>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#3A3A46] bg-[#0F0F12] px-3.5 py-2 text-xs font-semibold text-[#F4F4F6] transition hover:border-[#E11D48] hover:text-white"
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
-                Copied!
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                Copy Result
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onNextPuzzle}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
-          >
-            Next Puzzle
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5" />
+              Copied!
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5" />
+              Copy Result
+            </>
+          )}
+        </button>
       </div>
     </section>
   );
