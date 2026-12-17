@@ -1,4 +1,4 @@
-import { ShieldAlert, Target, TerminalSquare } from 'lucide-react';
+import { BookOpen, ShieldAlert, Target, TerminalSquare } from 'lucide-react';
 import { LANGUAGE_META, type Language, type Puzzle } from '../types/puzzle';
 
 interface TargetBannerProps {
@@ -63,6 +63,16 @@ export function TargetBanner({ puzzle, language }: TargetBannerProps) {
             <pre className="overflow-x-auto font-mono text-xs leading-5 text-[#F4F4F6]">
               {variant.contextCode}
             </pre>
+          </div>
+        )}
+
+        {variant.apiNote && (
+          <div className="flex items-center gap-2 rounded-lg border border-[#27272F] bg-[#0F0F12] px-3.5 py-2 text-xs text-[#9CA3AF]">
+            <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#FB7185]" />
+            <span>
+              <strong className="font-medium text-[#F4F4F6]">Convention:</strong>{' '}
+              {variant.apiNote}
+            </span>
           </div>
         )}
 

@@ -1,5 +1,4 @@
 import type { Language } from '../types/puzzle';
-import { tokenizeCodeInput } from './tokenizer';
 
 const RESERVED_IDENTIFIERS: Record<Language, Set<string>> = {
   python: new Set([
@@ -25,41 +24,43 @@ function isIdentifierToken(tok: string): boolean {
 }
 
 /**
- * Expands `x++` -> `x += 1` and `x = x + expr` -> `x += expr` (and `*`)
- * on a single line's token array so equivalent accumulator forms match.
+ * Expands `x++` -> `x += 1` and `x = x +` -> `x +=` (and `*`)
+ * across a token stream so equivalent accumulator forms match.
  */
 export function normalizeSemanticTokens(tokens: string[]): string[] {
-  // x++ -> x += 1
-  if (tokens.length >= 2 && tokens[tokens.length - 1] === '++' && isIdentifierToken(tokens[tokens.length - 2])) {
-    const out = tokens.slice(0, -1);
-    out.push('+=', '1');
-    return out;
-  }
-  // x++; -> x += 1;
-  if (
-    tokens.length >= 3 &&
-    tokens[tokens.length - 1] === ';' &&
-    tokens[tokens.length - 2] === '++' &&
-    isIdentifierToken(tokens[tokens.length - 3])
-  ) {
-    const out = tokens.slice(0, -2);
-    out.push('+=', '1', ';');
-    return out;
+  const out: string[] = [];
+  let i = 0;
+
+  while (i < tokens.length) {
+    // `<ident> ++` -> `<ident> += 1`
+    if (
+      i + 1 < tokens.length &&
+      isIdentifierToken(tokens[i]) &&
+      tokens[i + 1] === '++'
+    ) {
+      out.push(tokens[i], '+=', '1');
+      i += 2;
+      continue;
+    }
+
+    // `<ident> = <ident> +` -> `<ident> +=` (or `*`)
+    if (
+      i + 3 < tokens.length &&
+      isIdentifierToken(tokens[i]) &&
+      tokens[i + 1] === '=' &&
+      tokens[i + 2] === tokens[i] &&
+      (tokens[i + 3] === '+' || tokens[i + 3] === '*')
+    ) {
+      out.push(tokens[i], tokens[i + 3] === '+' ? '+=' : '*=');
+      i += 4;
+      continue;
+    }
+
+    out.push(tokens[i]);
+    i++;
   }
 
-  // `x = x + ...` -> `x += ...` or `x = x * ...` -> `x *= ...`
-  if (
-    tokens.length >= 5 &&
-    isIdentifierToken(tokens[0]) &&
-    tokens[1] === '=' &&
-    tokens[2] === tokens[0] &&
-    (tokens[3] === '+' || tokens[3] === '*')
-  ) {
-    const op = tokens[3] === '+' ? '+=' : '*=';
-    return [tokens[0], op, ...tokens.slice(4)];
-  }
-
-  return tokens;
+  return out;
 }
 
 export interface CanonicalResult {
@@ -96,46 +97,4 @@ export function canonicalizeTokens(
   });
 
   return { canonical, varToPlaceholder };
-}
-
-/**
- * Safe behavioral execution check for JavaScript snippets.
- * Returns true if the snippet runs without error, satisfies requiredIdentifiers,
- * and logs the exact `expectedOutput`.
- */
-export function checkJavaScriptBehavior(
-  contextCode: string | undefined,
-  playerCode: string,
-  expectedOutput: string,
-  requiredIdentifiers: string[] = []
-): boolean {
-  const playerTokens = new Set(tokenizeCodeInput(playerCode));
-  for (const req of requiredIdentifiers) {
-    if (!playerTokens.has(req)) return false;
-  }
-
-  const logs: string[] = [];
-  const fakeConsole = {
-    log: (...args: unknown[]) => {
-      logs.push(args.map((a) => String(a)).join(' '));
-    },
-  };
-
-  // Add a simple loop guard to prevent accidental infinite loops
-  const combined = `${contextCode ?? ''}\n${playerCode}`;
-  const guarded = combined.replace(
-    /\b(for|while)\s*\([^)]*\)\s*\{/g,
-    (match) => `${match} if (++__steps > 5000) throw new Error("Loop limit");`
-  );
-
-  try {
-    const fn = new Function(
-      'console',
-      `"use strict"; let __steps = 0;\n${guarded}`
-    );
-    fn(fakeConsole);
-    return logs.join('\n').trim() === expectedOutput.trim();
-  } catch {
-    return false;
-  }
 }

@@ -63,6 +63,7 @@ export interface TraceStep {
 
 export interface PuzzleVariant {
   contextCode?: string;
+  apiNote?: string;
   solutionLines: string[];
   wordBank: WordBankToken[];
   explanation: TraceStep[];

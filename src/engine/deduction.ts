@@ -11,7 +11,6 @@ import {
 } from '../types/puzzle';
 import {
   canonicalizeTokens,
-  checkJavaScriptBehavior,
   normalizeSemanticTokens,
 } from './alphaEquiv';
 import { checkCodeSyntax } from './syntaxCheck';
@@ -104,7 +103,7 @@ export function evaluateCodeAttempt(
     requiredIds
   );
 
-  // Overall correctness: alpha-equivalent OR semantic-normalized OR JS behavioral execution
+  // Overall correctness: alpha-equivalent OR semantic-normalized
   const alphaMatch = arraysEqual(
     playerCanonResult.canonical,
     targetCanonResult.canonical
@@ -113,18 +112,8 @@ export function evaluateCodeAttempt(
     normalizeSemanticTokens(playerCanonResult.canonical),
     normalizeSemanticTokens(targetCanonResult.canonical)
   );
-  const jsBehavioralMatch =
-    language === 'javascript' &&
-    syntaxErrorCount === 0 &&
-    checkJavaScriptBehavior(
-      variant.contextCode,
-      playerCode,
-      puzzle.expectedOutput,
-      requiredIds
-    );
 
-  const isCorrect =
-    syntaxErrorCount === 0 && (alphaMatch || semanticMatch || jsBehavioralMatch);
+  const isCorrect = syntaxErrorCount === 0 && (alphaMatch || semanticMatch);
 
   // Build strict remaining-token budget for Yellow capping
   const remainingBudget = new Map<string, number>();

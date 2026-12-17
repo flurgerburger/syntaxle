@@ -163,13 +163,13 @@ describe('Multi-Line Syntax Checker & Gutter Deduction', () => {
     expect(attempt.lines[5].status).toBe('absent');
   });
 
-  it('validates JavaScript behavioral equivalence (e.g. 5 + 10 vs 10 + 5)', () => {
-    const sumPuzzle = PUZZLES.find((p) => p.id === 'sum-and-print')!;
-    const swapped = evaluateCodeAttempt(
-      sumPuzzle,
+  it('accepts semantically normalized accumulator forms (e.g. cnt += 1 vs cnt++)', () => {
+    const countPos = PUZZLES.find((p) => p.id === 'count-positive')!;
+    const plusEquals = evaluateCodeAttempt(
+      countPos,
       'javascript',
-      'const sum = 5 + 10;\nconsole.log(sum);'
+      'for (const x of nums) {\n  if (x > 0) {\n    cnt += 1;\n  }\n}\nconsole.log(cnt);'
     );
-    expect(swapped.isCorrect).toBe(true);
+    expect(plusEquals.isCorrect).toBe(true);
   });
 });
