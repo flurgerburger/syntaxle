@@ -1,12 +1,15 @@
 import {
   LANGUAGE_META,
   type BankTokenStatus,
-  type EvaluatedSlot,
-  type GuessRow,
+  type GuessAttempt,
+  type Language,
+  type LineFeedback,
   type Puzzle,
   type PuzzleProgress,
   type TileStatus,
 } from '../types/puzzle';
+import { checkCodeSyntax } from './syntaxCheck';
+import { tokenizeCodeInput } from './tokenizer';
 
 export const MAX_GUESSES = 6;
 
@@ -17,9 +20,6 @@ const STATUS_PRIORITY: Record<BankTokenStatus, number> = {
   exact: 3,
 };
 
-/**
- * Duplicate-safe 2-pass Wordle evaluation over ordered token sequences.
- */
 export function evaluateTokenSequence(
   guessTokens: string[],
   targetTokens: string[]
@@ -27,7 +27,6 @@ export function evaluateTokenSequence(
   const result: TileStatus[] = new Array(guessTokens.length).fill('absent');
   const remaining = new Map<string, number>();
 
-  // Pass 1: exact positional matches
   for (let i = 0; i < targetTokens.length; i++) {
     if (guessTokens[i] === targetTokens[i]) {
       result[i] = 'exact';
@@ -37,7 +36,6 @@ export function evaluateTokenSequence(
     }
   }
 
-  // Pass 2: misplaced matches respecting remaining counts
   for (let i = 0; i < guessTokens.length; i++) {
     if (result[i] === 'exact') continue;
     const tok = guessTokens[i];
@@ -55,48 +53,96 @@ function arraysEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((val, idx) => val === b[idx]);
 }
 
-export function evaluateTokenGuess(
+export function evaluateCodeAttempt(
   puzzle: Puzzle,
-  guessTokens: string[]
-): GuessRow {
-  const matchesCanonical = arraysEqual(guessTokens, puzzle.solutionTokens);
-  const matchesVariant =
-    puzzle.acceptedVariants?.some((variant) =>
-      arraysEqual(guessTokens, variant)
-    ) ?? false;
+  language: Language,
+  playerCode: string
+): GuessAttempt {
+  const variant = puzzle.variants[language];
+  const targetLineTokens = variant.solutionLines.map((line) =>
+    tokenizeCodeInput(line)
+  );
+  const targetAllTokens = targetLineTokens.flat();
+  const targetTokenSet = new Set(targetAllTokens);
 
-  const isCorrect = matchesCanonical || matchesVariant;
+  const syntaxErrors = checkCodeSyntax(playerCode, language);
+  const rawLines = playerCode.split(/\r?\n/);
 
-  const statuses: TileStatus[] = isCorrect
-    ? new Array(guessTokens.length).fill('exact')
-    : evaluateTokenSequence(guessTokens, puzzle.solutionTokens);
+  const lineFeedbacks: LineFeedback[] = [];
+  let logicalLineIdx = 0;
 
-  const slots: EvaluatedSlot[] = guessTokens.map((token, idx) => ({
+  rawLines.forEach((rawLine, idx) => {
+    const lineNumber = idx + 1;
+    const trimmed = rawLine.trim();
+    const syntaxError = syntaxErrors.get(lineNumber);
+
+    if (!trimmed) {
+      lineFeedbacks.push({
+        lineNumber,
+        text: rawLine,
+        status: 'absent',
+      });
+      return;
+    }
+
+    const lineTokens = tokenizeCodeInput(trimmed);
+    const expectedLineTokens = targetLineTokens[logicalLineIdx];
+
+    let status: TileStatus = 'absent';
+    if (
+      !syntaxError &&
+      expectedLineTokens &&
+      arraysEqual(lineTokens, expectedLineTokens)
+    ) {
+      status = 'exact';
+    } else if (lineTokens.some((tok) => targetTokenSet.has(tok))) {
+      status = 'present';
+    }
+
+    lineFeedbacks.push({
+      lineNumber,
+      text: rawLine,
+      status,
+      syntaxError,
+    });
+
+    logicalLineIdx++;
+  });
+
+  const submittedTokens = tokenizeCodeInput(playerCode);
+  const tokenEvaluations = evaluateTokenSequence(
+    submittedTokens,
+    targetAllTokens
+  );
+
+  const tokenStatuses = submittedTokens.map((token, idx) => ({
     token,
-    status: statuses[idx],
+    status: tokenEvaluations[idx],
   }));
 
+  const syntaxErrorCount = syntaxErrors.size;
+  const isCorrect =
+    syntaxErrorCount === 0 && arraysEqual(submittedTokens, targetAllTokens);
+
   return {
-    tokens: [...guessTokens],
-    slots,
+    code: playerCode,
+    lines: lineFeedbacks,
+    tokenStatuses,
+    syntaxErrorCount,
     isCorrect,
   };
 }
 
-/**
- * Computes highest-priority status per token across all submitted guesses:
- * exact (Green) > present (Yellow) > absent (Gray) > unused.
- */
 export function computeWordBankStatuses(
-  guesses: GuessRow[]
+  guesses: GuessAttempt[]
 ): Map<string, BankTokenStatus> {
   const map = new Map<string, BankTokenStatus>();
 
-  for (const row of guesses) {
-    for (const slot of row.slots) {
-      const prev = map.get(slot.token) ?? 'unused';
-      if (STATUS_PRIORITY[slot.status] > STATUS_PRIORITY[prev]) {
-        map.set(slot.token, slot.status);
+  for (const attempt of guesses) {
+    for (const item of attempt.tokenStatuses) {
+      const prev = map.get(item.token) ?? 'unused';
+      if (STATUS_PRIORITY[item.status] > STATUS_PRIORITY[prev]) {
+        map.set(item.token, item.status);
       }
     }
   }
@@ -112,24 +158,25 @@ function statusToEmoji(status: TileStatus): string {
 
 export function generateShareText(
   puzzle: Puzzle,
+  language: Language,
   progress: PuzzleProgress,
   maxGuesses = MAX_GUESSES
 ): string {
-  // Anti-spoiler: never leak grid before round ends
   if (progress.status === 'playing') {
     return '';
   }
 
-  const langLabel = LANGUAGE_META[puzzle.language].label;
+  const langLabel = LANGUAGE_META[language].label;
   const score =
     progress.status === 'won'
       ? `${progress.guesses.length}/${maxGuesses}`
       : `X/${maxGuesses}`;
 
   const header = `Syntaxle #${puzzle.number} (${langLabel} · ${puzzle.difficulty}) — ${score}`;
-  const rows = progress.guesses.map((row) =>
-    row.slots.map((s) => statusToEmoji(s.status)).join('')
-  );
+  const rows = progress.guesses.map((attempt) => {
+    const nonEmpty = attempt.lines.filter((l) => l.text.trim().length > 0);
+    return nonEmpty.map((l) => statusToEmoji(l.status)).join('');
+  });
 
   return [header, ...rows].join('\n');
 }

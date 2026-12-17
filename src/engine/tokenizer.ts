@@ -5,6 +5,7 @@ const COMPOUND_IDENTIFIERS = [
   'std::cout',
   'std::endl',
   'std::cin',
+  'std::string',
 ];
 
 const MULTI_CHAR_OPS = [
@@ -21,6 +22,7 @@ const MULTI_CHAR_OPS = [
   '-=',
   '*=',
   '/=',
+  '//',
   '++',
   '--',
   '<<',
