@@ -3,26 +3,23 @@ import { buildHintBank } from '../../data/languageHints';
 import { PUZZLES } from '../../data/puzzles';
 import {
   computeWordBankStatuses,
-  evaluateTokenGuess,
-  evaluateTokenSequence,
+  evaluateCodeAttempt,
   generateShareText,
   MAX_GUESSES,
 } from '../deduction';
-import { appendTokenToCode, tokenizeCodeInput } from '../tokenizer';
-import type { PuzzleProgress } from '../../types/puzzle';
+import { checkCodeSyntax } from '../syntaxCheck';
+import { tokenizeCodeInput } from '../tokenizer';
+import type { Language, PuzzleProgress } from '../../types/puzzle';
 
-describe('Token-Reconstruction Puzzle Bank & Hint Pools', () => {
-  it('has 12 curated puzzles across all 4 languages and 3 difficulty tiers', () => {
+const ALL_LANGUAGES: Language[] = ['python', 'javascript', 'csharp', 'cpp'];
+
+describe('Cross-Language Puzzle Bank & Hint Pools', () => {
+  it('has 12 puzzles across Easy, Medium, and Hard, each supporting all 4 languages', () => {
     expect(PUZZLES.length).toBe(12);
-    expect(new Set(PUZZLES.map((p) => p.language))).toEqual(
-      new Set(['python', 'javascript', 'csharp', 'cpp'])
-    );
     expect(new Set(PUZZLES.map((p) => p.difficulty))).toEqual(
       new Set(['Easy', 'Medium', 'Hard'])
     );
-  });
 
-  it('every puzzle formattedCode tokenizes identically to solutionTokens and has a 34-50+ Hint Bank', () => {
     const ids = new Set<string>();
     const nums = new Set<number>();
 
@@ -31,21 +28,31 @@ describe('Token-Reconstruction Puzzle Bank & Hint Pools', () => {
       expect(nums.has(p.number)).toBe(false);
       ids.add(p.id);
       nums.add(p.number);
+      expect(p.goal.trim().length).toBeGreaterThan(0);
+      expect(p.expectedOutput.trim().length).toBeGreaterThan(0);
 
-      // Natural typing of formattedCode must match solutionTokens
-      expect(tokenizeCodeInput(p.formattedCode)).toEqual(p.solutionTokens);
+      for (const lang of ALL_LANGUAGES) {
+        const variant = p.variants[lang];
+        expect(variant).toBeDefined();
+        expect(variant.solutionLines.length).toBeGreaterThanOrEqual(2);
+        expect(variant.explanation.length).toBeGreaterThanOrEqual(2);
 
-      const hintBank = buildHintBank(p);
-      const bankSet = new Set(hintBank.map((w) => w.text));
-      expect(bankSet.size).toBe(hintBank.length);
-      expect(hintBank.length).toBeGreaterThanOrEqual(34);
+        const joined = variant.solutionLines.join('\n');
+        // Reference solution must pass syntax check
+        expect(checkCodeSyntax(joined, lang).size).toBe(0);
 
-      for (const tok of p.solutionTokens) {
-        expect(bankSet.has(tok)).toBe(true);
-      }
-      for (const variant of p.acceptedVariants ?? []) {
-        expect(variant.length).toBe(p.solutionTokens.length);
-        for (const tok of variant) {
+        // Reference solution must pass evaluateCodeAttempt as exact win
+        const attempt = evaluateCodeAttempt(p, lang, joined);
+        expect(attempt.isCorrect).toBe(true);
+        expect(attempt.syntaxErrorCount).toBe(0);
+
+        // Hint bank must have 34-50+ unique tokens and cover all solution tokens
+        const bank = buildHintBank(p, lang);
+        const bankSet = new Set(bank.map((b) => b.text));
+        expect(bankSet.size).toBe(bank.length);
+        expect(bank.length).toBeGreaterThanOrEqual(34);
+
+        for (const tok of tokenizeCodeInput(joined)) {
           expect(bankSet.has(tok)).toBe(true);
         }
       }
@@ -53,126 +60,64 @@ describe('Token-Reconstruction Puzzle Bank & Hint Pools', () => {
   });
 });
 
-describe('Tokenizer & Spacing Helpers', () => {
-  it('ignores cosmetic whitespace and line breaks', () => {
-    expect(tokenizeCodeInput('Console.WriteLine(10+5);')).toEqual([
-      'Console.WriteLine',
-      '(',
-      '10',
-      '+',
-      '5',
-      ')',
-      ';',
-    ]);
-    expect(tokenizeCodeInput('  Console.WriteLine (  10 + 5 ) ; \n')).toEqual([
-      'Console.WriteLine',
-      '(',
-      '10',
-      '+',
-      '5',
-      ')',
-      ';',
-    ]);
+describe('Multi-Line Syntax Checker & Gutter Deduction', () => {
+  it('flags missing colons in Python and missing semicolons in C#/C++', () => {
+    const pyErrors = checkCodeSyntax('if score >= 60\n    print("Pass")', 'python');
+    expect(pyErrors.get(1)).toContain('Missing :');
+
+    const csErrors = checkCodeSyntax('int sum = 10 + 5\nConsole.WriteLine(sum);', 'csharp');
+    expect(csErrors.get(1)).toContain('Missing ;');
   });
 
-  it('appends clicked tokens with clean spacing', () => {
-    let code = '';
-    code = appendTokenToCode(code, 'Console.WriteLine');
-    code = appendTokenToCode(code, '(');
-    code = appendTokenToCode(code, '10');
-    code = appendTokenToCode(code, '+');
-    code = appendTokenToCode(code, '5');
-    code = appendTokenToCode(code, ')');
-    code = appendTokenToCode(code, ';');
-    expect(code).toBe('Console.WriteLine(10 + 5);');
-  });
-});
+  it('scores line-level gutter feedback (exact, present, absent) and ignores blank lines/extra spaces', () => {
+    const p1 = PUZZLES[0]; // Hello Variable
+    const attempt = evaluateCodeAttempt(
+      p1,
+      'python',
+      '\nmsg   =   "Hello World"\nprint(unknown)\nxyz'
+    );
 
-describe('Duplicate-Safe Wordle Token Engine', () => {
-  it('marks exact, present, and absent tokens respecting duplicate counts', () => {
-    const target = PUZZLES[0].solutionTokens;
-    const guess = ['msg', 'msg', 'msg', 'print', '(', 'total', ')'];
-    const statuses = evaluateTokenSequence(guess, target);
+    expect(attempt.isCorrect).toBe(false);
+    // Line 1 blank -> absent, Line 2 exact, Line 3 present ('print' is in target), Line 4 absent
+    expect(attempt.lines[1].status).toBe('exact');
+    expect(attempt.lines[2].status).toBe('present');
+    expect(attempt.lines[3].status).toBe('absent');
 
-    expect(statuses).toEqual([
-      'exact',
-      'present',
-      'absent',
-      'exact',
-      'exact',
-      'absent',
-      'exact',
-    ]);
+    // Extra spaces & blank lines still win when tokens & syntax are right
+    const winAttempt = evaluateCodeAttempt(
+      p1,
+      'python',
+      '\n  msg   =   "Hello World" \n\n  print( msg )\n'
+    );
+    expect(winAttempt.isCorrect).toBe(true);
   });
 
-  it('accepts functionally equivalent variants as exact wins', () => {
-    const jsEasy = PUZZLES.find((p) => p.id === 'js-easy-product')!;
-    const variantRow = evaluateTokenGuess(jsEasy, [
-      'console.log',
-      '(',
-      '2',
-      '*',
-      '6',
-      ')',
-    ]);
-    expect(variantRow.isCorrect).toBe(true);
-    expect(variantRow.slots.every((s) => s.status === 'exact')).toBe(true);
-  });
-
-  it('computes Word Bank chip priority (exact > present > absent)', () => {
-    const pyEasy = PUZZLES[0];
-    const row1 = evaluateTokenGuess(pyEasy, [
-      'total',
-      'print',
-      '=',
-      'msg',
-      '(',
-      'total',
-      ')',
-    ]);
-    const row2 = evaluateTokenGuess(pyEasy, [
-      'msg',
-      '=',
-      '"Hello World"',
-      'print',
-      '(',
-      'msg',
-      ')',
-    ]);
-    const statuses = computeWordBankStatuses([row1, row2]);
+  it('syncs Hint Bank token statuses and generates anti-spoiler share text', () => {
+    const p1 = PUZZLES[0];
+    const a1 = evaluateCodeAttempt(p1, 'python', 'msg = "Hello"\nprint(msg)');
+    const statuses = computeWordBankStatuses([a1]);
     expect(statuses.get('msg')).toBe('exact');
-    expect(statuses.get('total')).toBe('absent');
-  });
+    expect(statuses.get('"Hello"')).toBe('absent');
 
-  it('generates anti-spoiler share grid only after completion', () => {
-    const pyEasy = PUZZLES[0];
     const playing: PuzzleProgress = {
-      puzzleId: pyEasy.id,
-      guesses: [],
+      key: `${p1.id}:python`,
+      guesses: [a1],
+      lastCode: a1.code,
       status: 'playing',
     };
-    expect(generateShareText(pyEasy, playing, MAX_GUESSES)).toBe('');
+    expect(generateShareText(p1, 'python', playing, MAX_GUESSES)).toBe('');
 
+    const a2 = evaluateCodeAttempt(p1, 'python', 'msg = "Hello World"\nprint(msg)');
     const won: PuzzleProgress = {
-      puzzleId: pyEasy.id,
+      key: `${p1.id}:python`,
+      guesses: [a1, a2],
+      lastCode: a2.code,
       status: 'won',
-      guesses: [
-        evaluateTokenGuess(pyEasy, [
-          'msg',
-          '==',
-          '"Hello"',
-          'print',
-          '(',
-          'msg',
-          ')',
-        ]),
-        evaluateTokenGuess(pyEasy, pyEasy.solutionTokens),
-      ],
     };
-    const share = generateShareText(pyEasy, won, MAX_GUESSES);
-    expect(share).toContain('Syntaxle #1 (Python 3 · Easy) — 2/6');
-    expect(share).toContain('🟩⬜⬜🟩🟩🟩🟩');
-    expect(share).toContain('🟩🟩🟩🟩🟩🟩🟩');
+    const share = generateShareText(p1, 'python', won, MAX_GUESSES);
+    expect(share).toContain('Syntaxle #1 (Python · Easy) — 2/6');
+    expect(share).toContain('🟨🟩');
+    expect(share).toContain('🟩🟩');
     expect(share).not.toContain('Hello World');
   });
 });
