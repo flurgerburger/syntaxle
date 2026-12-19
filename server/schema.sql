@@ -19,8 +19,12 @@ CREATE TABLE IF NOT EXISTS syntaxle_puzzle_variants (
   solution_lines JSONB NOT NULL,
   solution_tokens JSONB NOT NULL,
   explanation JSONB NOT NULL,
+  test_cases JSONB NOT NULL DEFAULT '[]'::jsonb,
   PRIMARY KEY (puzzle_id, language)
 );
+
+ALTER TABLE syntaxle_puzzle_variants
+  ADD COLUMN IF NOT EXISTS test_cases JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS syntaxle_rate_limits (
   rate_key TEXT PRIMARY KEY,

@@ -59,6 +59,13 @@ export interface TraceStep {
   detail: string;
 }
 
+export interface PuzzleTestCase {
+  label?: string;
+  givenContext?: string;
+  expectedOutput: string;
+  note?: string;
+}
+
 export interface PublicDailyPuzzle {
   id: string;
   puzzleNumber: number;
@@ -72,6 +79,7 @@ export interface PublicDailyPuzzle {
   apiConvention?: string;
   expectedLineCount: number;
   hintBank: WordBankToken[];
+  testCases?: PuzzleTestCase[];
 }
 
 export type TileStatus = 'exact' | 'present' | 'absent';

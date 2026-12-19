@@ -7,6 +7,7 @@ import type {
   Language,
   LineFeedback,
   PublicDailyPuzzle,
+  PuzzleTestCase,
   TokenEvaluation,
   TraceStep,
   WordBankToken,
@@ -21,15 +22,60 @@ function arraysEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((val, idx) => val === b[idx]);
 }
 
+export function normalizeTestCases(
+  rawTestCases: unknown,
+  fallbackContextCode: string | null | undefined,
+  fallbackExpectedOutput: string
+): PuzzleTestCase[] {
+  if (Array.isArray(rawTestCases) && rawTestCases.length > 0) {
+    const parsed = rawTestCases
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((item, idx) => {
+        const ctx =
+          typeof item.contextCode === 'string'
+            ? item.contextCode
+            : typeof item.givenContext === 'string'
+              ? item.givenContext
+              : undefined;
+        const out =
+          typeof item.expectedOutput === 'string'
+            ? item.expectedOutput
+            : fallbackExpectedOutput;
+        return {
+          label: typeof item.label === 'string' && item.label.trim() ? item.label : `Case ${idx + 1}`,
+          givenContext: ctx,
+          expectedOutput: out,
+          note: typeof item.note === 'string' && item.note.trim() ? item.note : undefined,
+        };
+      });
+    if (parsed.length > 0) return parsed;
+  }
+
+  return [
+    {
+      label: 'Case 1',
+      givenContext: fallbackContextCode ?? undefined,
+      expectedOutput: fallbackExpectedOutput,
+    },
+  ];
+}
+
 export function gradeServerAttempt(params: {
   solutionLines: string[];
   requiredIdentifiers: string[];
   contextCode?: string | null;
+  extraContextCodes?: string[];
   language: Language;
   playerCode: string;
 }): GuessAttempt {
-  const { solutionLines, requiredIdentifiers, contextCode, language, playerCode } =
-    params;
+  const {
+    solutionLines,
+    requiredIdentifiers,
+    contextCode,
+    extraContextCodes = [],
+    language,
+    playerCode,
+  } = params;
 
   const targetLineRawTokens = solutionLines.map((line) => tokenizeCodeInput(line));
   const targetAllRawTokens = targetLineRawTokens.flat();
@@ -46,9 +92,10 @@ export function gradeServerAttempt(params: {
     targetLinesCanon.map((lt) => normalizeSemanticTokens(lt).join(' '))
   );
 
+  const allContexts = [contextCode ?? '', ...extraContextCodes].filter(Boolean);
   const contextLineKeys = new Set(
-    (contextCode ?? '')
-      .split(/\r?\n/)
+    allContexts
+      .flatMap((ctx) => ctx.split(/\r?\n/))
       .map((l) => tokenizeCodeInput(l).join(' '))
       .filter((k) => k.length > 0)
   );
@@ -271,7 +318,8 @@ export async function handleGetDaily(
        v.context_code,
        v.api_note,
        v.expected_line_count,
-       v.hint_bank
+       v.hint_bank,
+       COALESCE(to_jsonb(v)->'test_cases', '[]'::jsonb) AS test_cases
      FROM syntaxle_puzzles p
      JOIN syntaxle_puzzle_variants v ON v.puzzle_id = p.id
      WHERE p.rotation_order = $1 AND v.language = $2
@@ -284,6 +332,9 @@ export async function handleGetDaily(
   }
 
   const row = rows[0];
+  const expectedOutput = row.expected_output as string;
+  const givenContext = (row.context_code as string | null) ?? undefined;
+  const testCases = normalizeTestCases(row.test_cases, givenContext, expectedOutput);
   // Strictly public payload — no solutionLines, solutionTokens, requiredIdentifiers, or executionTrace
   return {
     status: 200,
@@ -294,12 +345,13 @@ export async function handleGetDaily(
       language,
       title: row.title as string,
       goal: row.goal as string,
-      expectedOutput: row.expected_output as string,
+      expectedOutput,
       constraint: (row.constraint_text as string | null) ?? undefined,
-      givenContext: (row.context_code as string | null) ?? undefined,
+      givenContext,
       apiConvention: (row.api_note as string | null) ?? undefined,
       expectedLineCount: Number(row.expected_line_count),
       hintBank: row.hint_bank as WordBankToken[],
+      testCases,
     },
   };
 }
@@ -390,7 +442,8 @@ export async function handlePostGuess(
        p.required_identifiers,
        v.context_code,
        v.solution_lines,
-       v.explanation
+       v.explanation,
+       COALESCE(to_jsonb(v)->'test_cases', '[]'::jsonb) AS test_cases
      FROM syntaxle_puzzles p
      JOIN syntaxle_puzzle_variants v ON v.puzzle_id = p.id
      WHERE p.rotation_order = $1 AND v.language = $2
@@ -406,12 +459,16 @@ export async function handlePostGuess(
   const solutionLines = row.solution_lines as string[];
   const requiredIdentifiers = (row.required_identifiers as string[]) ?? [];
   const contextCode = (row.context_code as string | null) ?? undefined;
+  const extraContextCodes = normalizeTestCases(row.test_cases, contextCode, '')
+    .map((tc) => tc.givenContext)
+    .filter((ctx): ctx is string => Boolean(ctx));
   const explanation = row.explanation as TraceStep[];
 
   const attempt = gradeServerAttempt({
     solutionLines,
     requiredIdentifiers,
     contextCode,
+    extraContextCodes,
     language: lang,
     playerCode: code,
   });

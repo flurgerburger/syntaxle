@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradeServerAttempt } from '../../../server/handlers';
+import { gradeServerAttempt, normalizeTestCases } from '../../../server/handlers';
 import {
   formatCountdown,
   getMsUntilNextUtcMidnight,
@@ -129,5 +129,39 @@ describe('Server Grading, Alpha-Equivalence & Strict Yellow Capping', () => {
     expect(share).toContain('🟨🟩');
     expect(share).toContain('🟩🟩');
     expect(share).not.toContain('Hello World');
+  });
+
+  it('normalizes multiple test cases with fallback and flags redundant lines from extra test cases', () => {
+    const fallback = normalizeTestCases([], 'nums = [1, 2]', '3');
+    expect(fallback).toEqual([
+      { label: 'Case 1', givenContext: 'nums = [1, 2]', expectedOutput: '3' },
+    ]);
+
+    const multi = normalizeTestCases(
+      [
+        { label: 'Basic', contextCode: 'nums = [1, 2]', expectedOutput: '3' },
+        { contextCode: 'nums = [0, 0]', expectedOutput: '0', note: 'All zeros' },
+      ],
+      'nums = [1, 2]',
+      '3'
+    );
+    expect(multi).toHaveLength(2);
+    expect(multi[1]).toEqual({
+      label: 'Case 2',
+      givenContext: 'nums = [0, 0]',
+      expectedOutput: '0',
+      note: 'All zeros',
+    });
+
+    const attempt = gradeServerAttempt({
+      solutionLines: ['print(sum(nums))'],
+      requiredIdentifiers: ['nums'],
+      contextCode: 'nums = [1, 2]',
+      extraContextCodes: ['nums = [0, 0]'],
+      language: 'python',
+      playerCode: 'nums = [0, 0]\nprint(sum(nums))',
+    });
+    expect(attempt.lines[0].status).toBe('absent');
+    expect(attempt.lines[0].note).toBe('Already given in context');
   });
 });

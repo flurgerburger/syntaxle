@@ -173,8 +173,10 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
               </li>
               <li>
                 <strong className="text-[#F4F4F6]">
-                  Context &amp; Live Checks:
+                  Context, Test Cases &amp; Live Checks:
                 </strong>{' '}
+                Switch between <em>Test Cases</em> in the prompt banner (when
+                available) to inspect different inputs and expected outputs.
                 Don&apos;t re-type lines from <em>Given Context</em>. Amber{' '}
                 <code className="font-mono text-amber-300">⚠</code> warnings
                 flag missing <code className="font-mono text-[#F4F4F6]">:</code>
