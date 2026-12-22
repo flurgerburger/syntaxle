@@ -64,7 +64,7 @@ export function TargetBanner({ puzzle }: TargetBannerProps) {
           </p>
         </div>
 
-        {cases.length > 1 && (
+        {cases.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#27272F] bg-[#0F0F12] px-3 py-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9CA3AF]">
               <FlaskConical className="h-3.5 w-3.5 text-[#FB7185]" />

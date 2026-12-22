@@ -372,6 +372,12 @@ export function CodeEditorBoard({
                     <span className="font-mono tracking-wider">
                       {nonEmptyLines.map((l) => gutterEmoji(l.status)).join('')}
                     </span>
+                    {attempt.isCorrect && (
+                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        <CheckCircle2 className="h-3 w-3" />
+                        All test cases passed
+                      </span>
+                    )}
                     {attempt.syntaxErrorCount > 0 && (
                       <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
                         {attempt.syntaxErrorCount} syntax{' '}

@@ -31,6 +31,7 @@ export function CompletionCard({
 
   const won = progress.status === 'won';
   const langMeta = LANGUAGE_META[language];
+  const testCaseCount = puzzle.testCases?.length ?? 1;
   const shareText = generateShareText(dailyNumber, language, progress, MAX_GUESSES);
   const solutionLines = progress.referenceSolution ?? [];
   const explanation = progress.executionTrace ?? [];
@@ -60,11 +61,21 @@ export function CompletionCard({
             {won ? <Trophy className="h-4.5 w-4.5" /> : <XCircle className="h-4.5 w-4.5" />}
           </div>
           <div>
-            <h2 className="text-base font-bold text-[#F4F4F6]">
-              {won
-                ? `Solved in ${progress.guesses.length}/${MAX_GUESSES}!`
-                : 'Out of attempts'}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-[#F4F4F6]">
+                {won
+                  ? `Solved in ${progress.guesses.length}/${MAX_GUESSES}!`
+                  : 'Out of attempts'}
+              </h2>
+              {won && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  <Check className="h-3 w-3" />
+                  {testCaseCount > 1
+                    ? `All ${testCaseCount} test cases passed`
+                    : 'All test cases passed'}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-[#9CA3AF]">
               Daily #{dailyNumber} · {puzzle.title} ({langMeta.runtime})
             </p>
