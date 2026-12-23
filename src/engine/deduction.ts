@@ -4,7 +4,7 @@ import {
   type DailyProgress,
   type GuessAttempt,
   type Language,
-  type TileStatus,
+  type LineStatus,
 } from '../types/puzzle';
 
 export const MAX_GUESSES = 6;
@@ -33,8 +33,9 @@ export function computeWordBankStatuses(
   return map;
 }
 
-function statusToEmoji(status: TileStatus): string {
+function statusToEmoji(status: LineStatus): string {
   if (status === 'exact') return '🟩';
+  if (status === 'partial') return '🟦';
   if (status === 'present') return '🟨';
   return '⬜';
 }

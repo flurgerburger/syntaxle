@@ -83,6 +83,7 @@ export interface PublicDailyPuzzle {
 }
 
 export type TileStatus = 'exact' | 'present' | 'absent';
+export type LineStatus = TileStatus | 'partial';
 export type BankTokenStatus = TileStatus | 'unused';
 
 export interface TokenEvaluation {
@@ -93,7 +94,7 @@ export interface TokenEvaluation {
 export interface LineFeedback {
   lineNumber: number; // 1-indexed in player's editor
   text: string;
-  status: TileStatus;
+  status: LineStatus;
   tokens: TokenEvaluation[];
   syntaxError?: string;
   note?: string;

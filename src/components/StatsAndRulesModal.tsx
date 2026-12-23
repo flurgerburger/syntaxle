@@ -135,6 +135,11 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 Line (or token) matches the right logic in the right position.
               </li>
               <li>
+                <span className="font-mono text-sky-300">🟦 Blue</span>{' '}
+                <em>(Gutter)</em> — Right tokens/order for this line, but too
+                many or too few tokens.
+              </li>
+              <li>
                 <span className="font-mono text-amber-300">🟨 Yellow</span> —
                 Contains valid target tokens, but wrong order, missing piece, or
                 syntax error.

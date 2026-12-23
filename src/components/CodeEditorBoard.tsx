@@ -6,6 +6,7 @@ import {
   LANGUAGE_META,
   type GuessAttempt,
   type Language,
+  type LineStatus,
   type RoundStatus,
   type TileStatus,
   type TokenEvaluation,
@@ -25,9 +26,12 @@ interface CodeEditorBoardProps {
   onSubmit: () => void;
 }
 
-function gutterBadgeClass(status: TileStatus): string {
+function gutterBadgeClass(status: LineStatus): string {
   if (status === 'exact') {
     return 'bg-emerald-500/25 border-emerald-500/70 text-emerald-300';
+  }
+  if (status === 'partial') {
+    return 'bg-sky-500/25 border-sky-400/70 text-sky-300';
   }
   if (status === 'present') {
     return 'bg-amber-500/25 border-amber-500/70 text-amber-300';
@@ -35,8 +39,9 @@ function gutterBadgeClass(status: TileStatus): string {
   return 'bg-[#16161B] border-[#3A3A46] text-[#9CA3AF]';
 }
 
-function gutterEmoji(status: TileStatus): string {
+function gutterEmoji(status: LineStatus): string {
   if (status === 'exact') return '🟩';
+  if (status === 'partial') return '🟦';
   if (status === 'present') return '🟨';
   return '⬜';
 }
@@ -245,9 +250,11 @@ export function CodeEditorBoard({
                         feedbackLine.note ??
                         (feedbackLine.status === 'exact'
                           ? 'Line matches target logic'
-                          : feedbackLine.status === 'present'
-                            ? 'Contains needed tokens (check order/syntax)'
-                            : 'Not needed in target solution')
+                          : feedbackLine.status === 'partial'
+                            ? 'Right order, but extra or missing tokens on this line'
+                            : feedbackLine.status === 'present'
+                              ? 'Contains needed tokens (check order/syntax)'
+                              : 'Not needed in target solution')
                       }
                       className={`inline-block h-3 w-3 rounded-[3px] border ${gutterBadgeClass(
                         feedbackLine.status

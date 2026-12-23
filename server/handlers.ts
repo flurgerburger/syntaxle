@@ -6,6 +6,7 @@ import type {
   GuessAttempt,
   Language,
   LineFeedback,
+  LineStatus,
   PublicDailyPuzzle,
   PuzzleTestCase,
   TokenEvaluation,
@@ -20,6 +21,15 @@ const MAX_DAILY_REQUESTS = 18; // generous retry buffer, blocks brute-force loop
 
 function arraysEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((val, idx) => val === b[idx]);
+}
+
+function isSubsequence(sub: string[], seq: string[]): boolean {
+  if (sub.length === 0) return true;
+  let sIdx = 0;
+  for (let i = 0; i < seq.length && sIdx < sub.length; i++) {
+    if (seq[i] === sub[sIdx]) sIdx++;
+  }
+  return sIdx === sub.length;
 }
 
 export function normalizeTestCases(
@@ -131,6 +141,7 @@ export function gradeServerAttempt(params: {
     text: string;
     rawTokens: string[];
     canonTokens: string[];
+    expectedLineCanon?: string[];
     syntaxError?: string;
     isBlank: boolean;
     isExact: boolean;
@@ -190,6 +201,7 @@ export function gradeServerAttempt(params: {
       text: rawLine,
       rawTokens,
       canonTokens,
+      expectedLineCanon,
       syntaxError,
       isBlank: false,
       isExact: lineExact,
@@ -198,8 +210,25 @@ export function gradeServerAttempt(params: {
     logicalIdx++;
   });
 
+  // Pass 1 for non-exact lines: claim exact positional matches first so they get green
+  const positionalExactStatuses = lineInfos.map((info) => {
+    if (info.isBlank || info.isExact || info.isRedundantContext) return [];
+    const expected = info.expectedLineCanon;
+    return info.rawTokens.map((_, tIdx) => {
+      const ct = info.canonTokens[tIdx];
+      if (expected && ct === expected[tIdx]) {
+        const avail = remainingBudget.get(ct) ?? 0;
+        if (avail > 0) {
+          remainingBudget.set(ct, avail - 1);
+          return 'exact' as const;
+        }
+      }
+      return null;
+    });
+  });
+
   const allTokenEvaluations: TokenEvaluation[] = [];
-  const lineFeedbacks: LineFeedback[] = lineInfos.map((info) => {
+  const lineFeedbacks: LineFeedback[] = lineInfos.map((info, lineIdx) => {
     if (info.isBlank) {
       return {
         lineNumber: info.lineNumber,
@@ -240,23 +269,40 @@ export function gradeServerAttempt(params: {
       };
     }
 
-    let hasPresentToken = false;
+    const precomputed = positionalExactStatuses[lineIdx];
+    let hasMatchedToken = false;
     const tokens: TokenEvaluation[] = info.rawTokens.map((tok, tIdx) => {
+      if (precomputed[tIdx] === 'exact') {
+        hasMatchedToken = true;
+        return { token: tok, status: 'exact' };
+      }
       const ct = info.canonTokens[tIdx];
       const avail = remainingBudget.get(ct) ?? 0;
       if (avail > 0) {
         remainingBudget.set(ct, avail - 1);
-        hasPresentToken = true;
+        hasMatchedToken = true;
         return { token: tok, status: 'present' };
       }
       return { token: tok, status: 'absent' };
     });
 
+    const expected = info.expectedLineCanon;
+    const hasPartialOrder =
+      Boolean(expected) &&
+      (isSubsequence(expected!, info.canonTokens) ||
+        (info.canonTokens.length > 0 && isSubsequence(info.canonTokens, expected!)));
+
+    const lineStatus: LineStatus = hasPartialOrder
+      ? 'partial'
+      : hasMatchedToken
+        ? 'present'
+        : 'absent';
+
     allTokenEvaluations.push(...tokens);
     return {
       lineNumber: info.lineNumber,
       text: info.text,
-      status: hasPresentToken ? 'present' : 'absent',
+      status: lineStatus,
       tokens,
       syntaxError: info.syntaxError,
     };

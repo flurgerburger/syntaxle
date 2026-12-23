@@ -164,4 +164,45 @@ describe('Server Grading, Alpha-Equivalence & Strict Yellow Capping', () => {
     expect(attempt.lines[0].status).toBe('absent');
     expect(attempt.lines[0].note).toBe('Already given in context');
   });
+
+  it('marks positional token matches green on partial lines and uses blue partial gutter for extra or missing tokens', () => {
+    const solutionLines = ['for x in nums:', '    print(x)'];
+
+    // Extra token 'range' on line 1: 'for', 'x', 'in' are in exact positions -> green,
+    // 'range' -> absent, 'nums' and ':' -> present, and gutter -> 'partial' (blue)
+    const extraTokenAttempt = gradeServerAttempt({
+      solutionLines,
+      requiredIdentifiers: ['nums'],
+      language: 'python',
+      playerCode: 'for x in range nums:\n    print(x)',
+    });
+    expect(extraTokenAttempt.isCorrect).toBe(false);
+    expect(extraTokenAttempt.lines[0].status).toBe('partial');
+    expect(extraTokenAttempt.lines[0].tokens).toEqual([
+      { token: 'for', status: 'exact' },
+      { token: 'x', status: 'exact' },
+      { token: 'in', status: 'exact' },
+      { token: 'range', status: 'absent' },
+      { token: 'nums', status: 'present' },
+      { token: ':', status: 'present' },
+    ]);
+
+    // Too few tokens on line 1 ('for x in') -> 'partial' (blue)
+    const tooLittleAttempt = gradeServerAttempt({
+      solutionLines,
+      requiredIdentifiers: ['nums'],
+      language: 'python',
+      playerCode: 'for x in\n    print(x)',
+    });
+    expect(tooLittleAttempt.lines[0].status).toBe('partial');
+
+    // Wrong order ('in x for nums:') -> 'present' (yellow)
+    const wrongOrderAttempt = gradeServerAttempt({
+      solutionLines,
+      requiredIdentifiers: ['nums'],
+      language: 'python',
+      playerCode: 'in x for nums:\n    print(x)',
+    });
+    expect(wrongOrderAttempt.lines[0].status).toBe('present');
+  });
 });
